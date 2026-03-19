@@ -1,0 +1,13 @@
+{
+  "server": {
+    "host": "服务器IP地址",
+    "port": 22,
+    "username": "vino",
+    "key_file": "",
+    "password": "Cqq@5592623"
+  },
+  "paths": {
+    "remote_project_path": "服务器上项目的路径",
+    "remote_script_path": "服务器上脚本的目标路径"
+  }
+}

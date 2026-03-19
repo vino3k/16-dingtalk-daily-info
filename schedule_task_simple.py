@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+定时任务：每天早上8点爬取知识产权新闻并发送到钉钉群
+"""
+
+import os
+import time
+import subprocess
+from datetime import datetime, timedelta
+
+# 项目根目录
+PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+
+# 执行爬虫并发送到钉钉群
+def run_crawler_and_send():
+    print(f"[{datetime.now()}] 开始执行爬虫任务...")
+    
+    try:
+        # 1. 运行爬虫
+        print("正在运行爬虫...")
+        crawler_result = subprocess.run(
+            ["python", "simple_scraper.py"],
+            cwd=PROJECT_ROOT,
+            capture_output=True,
+            text=True
+        )
+        
+        if crawler_result.returncode == 0:
+            print("爬虫执行成功")
+            print(crawler_result.stdout)
+        else:
+            print("爬虫执行失败")
+            print(crawler_result.stderr)
+            return
+        
+        # 2. 发送到钉钉群
+        print("正在发送到钉钉群...")
+        send_result = subprocess.run(
+            ["python", "send_dingtalk.py"],
+            cwd=PROJECT_ROOT,
+            capture_output=True,
+            text=True
+        )
+        
+        if send_result.returncode == 0:
+            print("钉钉消息发送成功")
+            print(send_result.stdout)
+        else:
+            print("钉钉消息发送失败")
+            print(send_result.stderr)
+            return
+        
+        print(f"[{datetime.now()}] 任务执行完成")
+        
+    except Exception as e:
+        print(f"执行任务时出错: {str(e)}")
+
+# 主函数
+def main():
+    print("启动定时任务调度器...")
+    print(f"当前时间: {datetime.now()}")
+    
+    # 立即执行一次测试
+    print("立即执行一次测试...")
+    run_crawler_and_send()
+    
+    # 计算下次执行时间（明天早上8点）
+    next_run = datetime.now().replace(hour=8, minute=0, second=0, microsecond=0)
+    if next_run <= datetime.now():
+        next_run += timedelta(days=1)
+    
+    print(f"下次执行时间: {next_run}")
+    
+    # 持续运行
+    while True:
+        now = datetime.now()
+        if now.hour == 8 and now.minute == 0 and now.second < 10:
+            print(f"[{now}] 执行定时任务...")
+            run_crawler_and_send()
+            # 避免重复执行
+            time.sleep(60)
+        time.sleep(60)  # 每分钟检查一次
+
+if __name__ == '__main__':
+    main()
