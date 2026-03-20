@@ -29,6 +29,11 @@ def run_crawler_and_send():
         if crawler_result.returncode == 0:
             print("爬虫执行成功")
             print(crawler_result.stdout)
+            
+            # 检查是否保存成功
+            if "文件保存失败" in crawler_result.stdout:
+                print("爬虫保存文件失败，跳过钉钉发送")
+                return
         else:
             print("爬虫执行失败")
             print(crawler_result.stderr)

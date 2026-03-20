@@ -15,6 +15,9 @@ from bs4 import BeautifulSoup
 from urllib.parse import urljoin, urlparse
 import shutil
 
+# 获取项目根目录
+PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+
 # ===================== 配置区 =====================
 CONFIG = {
     "HEADERS": [
@@ -589,7 +592,7 @@ def main():
     # 保存文件（确保目录存在）
     try:
         # 保存到daily.json文件，供钉钉机器人读取
-        save_path = os.path.join(os.getcwd(), 'daily.json')
+        save_path = os.path.join(PROJECT_ROOT, 'daily.json')
         save_dir = os.path.dirname(save_path)
         if not os.path.exists(save_dir):
             os.makedirs(save_dir, exist_ok=True)
