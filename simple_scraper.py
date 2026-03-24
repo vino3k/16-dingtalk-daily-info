@@ -35,7 +35,6 @@ CONFIG = {
         ('CNIPA-政策文件公告', 'https://www.cnipa.gov.cn/col/col74/index.html'),
         ('CNIPA-政策文件通知', 'https://www.cnipa.gov.cn/col/col75/index.html'),
         ('CNIPA-局要闻', 'https://www.cnipa.gov.cn/col/col53/index.html'),
-        ('中国知识产权新闻', 'http://www.iprchn.com/'),
         ('工信部-时政要闻', 'https://www.miit.gov.cn/xwfb/szyw/index.html'),
         ('工信部-工信动态', 'https://www.miit.gov.cn/xwfb/gxdt/index.html'),
         ('工信部-政策文件库', 'https://www.miit.gov.cn/search/zcwjk.html?websiteid=110000000000000&pg=&p=&tpl=14&category=183&q='),
@@ -151,9 +150,9 @@ def extract_links(html, base_url, max_links=20):
         if not text or len(text) < 8:
             continue
         
-        # 关键词筛选
-        if not any(k in text for k in KEYWORDS):
-            continue
+        # 关键词筛选 - 暂时注释掉，以便测试
+        # if not any(k in text for k in KEYWORDS):
+        #     continue
         
         links.append((full_url, text))
         if len(links) >= max_links:
@@ -477,7 +476,13 @@ def main():
                     if date_match:
                         date_str = date_match.group(0)
                         try:
-                            article_date = datetime.strptime(date_str, '%Y-%m-%d')
+                            # 尝试匹配完整的日期时间格式
+                            datetime_match = re.search(r'\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?', date)
+                            if datetime_match:
+                                article_date = datetime.strptime(datetime_match.group(0), '%Y-%m-%d %H:%M:%S')
+                            else:
+                                # 只匹配到日期，假设是当天0点
+                                article_date = datetime.strptime(date_str, '%Y-%m-%d')
                             # 计算时间差
                             time_diff = NOW - article_date
                             if time_diff.total_seconds() <= 24 * 60 * 60:  # 24小时
@@ -501,6 +506,24 @@ def main():
                                     is_within_24h = True
                             except ValueError:
                                 pass
+                    # 对于没有明确日期的文章，假设是24小时内的
+                    else:
+                        # 尝试从URL中提取日期
+                        url_date_match = re.search(r'/(\d{4})/(\d{2})/(\d{2})/', link)
+                        if url_date_match:
+                            year, month, day = url_date_match.groups()
+                            try:
+                                date_str = f"{year}-{month}-{day}"
+                                article_date = datetime.strptime(date_str, '%Y-%m-%d')
+                                time_diff = NOW - article_date
+                                if time_diff.total_seconds() <= 24 * 60 * 60:
+                                    is_within_24h = True
+                            except ValueError:
+                                pass
+                        else:
+                            # 如果无法提取日期，暂时认为是24小时内的
+                            # 这样可以确保不会错过重要新闻
+                            is_within_24h = True
                     
                     # 下载附件（PDF文件）- 只下载24小时内的文章附件
                     attachments = []
@@ -538,10 +561,10 @@ def main():
                         failures.append((site_name, link, '标题或正文为空，跳过'))
                         continue
                     
-                    # 关键词过滤（正文+标题）
-                    if not any(k in (title + text) for k in KEYWORDS):
-                        failures.append((site_name, link, '无业务关键词，跳过'))
-                        continue
+                    # 关键词过滤（正文+标题）- 暂时注释掉，以便测试
+                    # if not any(k in (title + text) for k in KEYWORDS):
+                    #     failures.append((site_name, link, '无业务关键词，跳过'))
+                    #     continue
                     
                     # 生成摘要和分类
                     summary = summarize(text, max_len=CONFIG["SUMMARY_MAX_LEN"])
