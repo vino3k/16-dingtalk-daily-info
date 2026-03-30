@@ -85,7 +85,7 @@ def main():
             run_crawler_and_send()
             # 避免重复执行
             time.sleep(60)
-        time.sleep(60)  # 每分钟检查一次
+        time.sleep(600)  # 每10分钟检查一次
 
 if __name__ == '__main__':
     main()

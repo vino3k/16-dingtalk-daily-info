@@ -15,6 +15,10 @@ from bs4 import BeautifulSoup
 from urllib.parse import urljoin, urlparse
 import shutil
 
+# 获取当前时间的函数
+def get_current_time():
+    return datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+
 # 获取项目根目录
 PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 
