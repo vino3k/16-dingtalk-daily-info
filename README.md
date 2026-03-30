@@ -75,8 +75,10 @@
 ## 开发环境设置
 
 ### 1. 克隆项目
+#进入目录
+cd /data/16-dingtalk-daily-info
 
-```bash
+
 # 从Git仓库克隆项目
 git clone vino@192.168.2.27:/data/git-share/16-dingtalk-daily-info.git
 cd 16-dingtalk-daily-info
@@ -226,6 +228,77 @@ source venv/bin/activate && nohup python send_dingtalk.py > send.log 2>&1 &
 # 运行定时任务后台
 source venv/bin/activate && nohup python schedule_task_simple.py > schedule.log 2>&1 &
 ```
+
+### 3. 使用PM2运行（推荐）
+
+PM2是一个进程管理器，可以更方便地管理后台运行的应用程序，支持自动重启、日志管理等功能。
+
+#### 3.1 安装PM2
+
+```bash
+# 全局安装PM2
+npm install -g pm2
+```
+
+#### 3.2 创建PM2配置文件
+
+在项目根目录创建 `ecosystem.config.js` 文件：
+
+```javascript
+module.exports = {
+  apps: [
+    {
+      name: 'dingtalk-daily',
+      script: 'schedule_task_simple.py',
+      interpreter: './venv/bin/python', // 指定虚拟环境中的Python解释器
+      instances: 1,
+      autorestart: true,
+      watch: false,
+      max_memory_restart: '1G',
+      log_file: 'pm2-logs.log',
+      out_file: 'pm2-out.log',
+      error_file: 'pm2-error.log',
+      env: {
+        NODE_ENV: 'production'
+      }
+    }
+  ]
+};
+```
+
+#### 3.3 启动项目
+
+```bash
+# 启动项目
+pm2 start
+
+# 查看状态
+pm2 status
+
+# 查看日志
+pm2 logs
+
+# 重启项目
+pm2 restart dingtalk-daily
+
+# 停止项目
+pm2 stop dingtalk-daily
+
+# 移除项目
+pm2 delete dingtalk-daily
+```
+
+#### 3.4 设置PM2开机自启动
+
+```bash
+# 生成开机自启动脚本
+pm2 startup
+
+# 保存当前进程列表
+pm2 save
+```
+
+这样，当服务器重启时，PM2会自动启动项目，确保定时任务能够正常运行。
 
 ## 验证流程
 
