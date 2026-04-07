@@ -7,7 +7,11 @@
 import os
 import time
 import subprocess
+import sys
 from datetime import datetime, timedelta
+
+# 获取当前Python解释器路径
+CURRENT_PYTHON = sys.executable
 
 # 项目根目录
 PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -20,7 +24,7 @@ def run_crawler_and_send():
         # 1. 运行爬虫
         print("正在运行爬虫...")
         crawler_result = subprocess.run(
-            ["python", "simple_scraper.py"],
+            [CURRENT_PYTHON, "simple_scraper.py"],
             cwd=PROJECT_ROOT,
             capture_output=True,
             text=True
@@ -42,7 +46,7 @@ def run_crawler_and_send():
         # 2. 发送到钉钉群
         print("正在发送到钉钉群...")
         send_result = subprocess.run(
-            ["python", "send_dingtalk.py"],
+            [CURRENT_PYTHON, "send_dingtalk.py"],
             cwd=PROJECT_ROOT,
             capture_output=True,
             text=True

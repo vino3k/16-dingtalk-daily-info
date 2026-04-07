@@ -3,7 +3,7 @@ module.exports = {
     {
       name: 'dingtalk-daily',
       script: 'schedule_task_simple.py',
-      interpreter: './venv/bin/python', // 指定虚拟环境中的Python解释器
+      interpreter: 'E:\\00.AIGC\\16-dingtalk-daily-info\\venv\\Scripts\\python.exe', // 指定虚拟环境中的Python解释器
       instances: 1,
       autorestart: true,
       watch: false,
