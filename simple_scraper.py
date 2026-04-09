@@ -639,11 +639,11 @@ def main():
             os.makedirs(save_dir, exist_ok=True)
         
         with open(save_path, 'w', encoding='utf-8') as f:
-                json.dump(output, f, ensure_ascii=False, indent=2)
-            
-            logger.info(f'成功保存到: {save_path}')
-            logger.info(f'爬取结果：有效{len(items)}条，失败{len(failures)}条')
-            logger.info('数据已保存到daily.json，钉钉机器人将自动发送到群聊')
+            json.dump(output, f, ensure_ascii=False, indent=2)
+        
+        logger.info(f'成功保存到: {save_path}')
+        logger.info(f'爬取结果：有效{len(items)}条，失败{len(failures)}条')
+        logger.info('数据已保存到daily.json，钉钉机器人将自动发送到群聊')
         except IOError as e:
             logger.error(f'❌ 文件保存失败：{str(e)}')
 
