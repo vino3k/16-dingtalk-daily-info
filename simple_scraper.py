@@ -393,9 +393,9 @@ def main():
 
     for site_name, site_url in SITES:
         # 检查是否达到总爬取限制
-            if len(items) >= CONFIG["MAX_TOTAL_ITEMS"]:
-                logger.info(f'✅ 已达到总爬取限制（{CONFIG["MAX_TOTAL_ITEMS"]}条），停止爬取')
-                break
+        if len(items) >= CONFIG["MAX_TOTAL_ITEMS"]:
+            logger.info(f'✅ 已达到总爬取限制（{CONFIG["MAX_TOTAL_ITEMS"]}条），停止爬取')
+            break
         
         # 站点间随机休眠
         time.sleep(random.uniform(*CONFIG["SLEEP_BETWEEN_SITES"]))
