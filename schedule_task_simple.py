@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-定时任务：每天早上8点爬取知识产权新闻并发送到钉钉群
+定时任务：每天早上10点爬取知识产权新闻并发送到钉钉群
 """
 
 import os
@@ -9,6 +9,18 @@ import time
 import subprocess
 import sys
 from datetime import datetime, timedelta
+import logging
+
+# 配置日志
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.FileHandler('schedule_task.log'),
+        logging.StreamHandler()
+    ]
+)
+logger = logging.getLogger(__name__)
 
 # 获取当前Python解释器路径
 CURRENT_PYTHON = sys.executable
@@ -18,121 +30,142 @@ PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 
 # 执行爬虫并发送到钉钉群
 def run_crawler_and_send():
-    print(f"[{datetime.now()}] 开始执行爬虫任务...")
+    logger.info("开始执行爬虫任务...")
     
     try:
         # 1. 运行爬虫
-        print("正在运行爬虫...")
+        logger.info("正在运行爬虫...")
         crawler_result = subprocess.run(
             [CURRENT_PYTHON, "simple_scraper.py"],
             cwd=PROJECT_ROOT,
             capture_output=True,
-            text=True
+            text=True,
+            timeout=3600  # 设置1小时超时
         )
         
         if crawler_result.returncode == 0:
-            print("爬虫执行成功")
-            print(crawler_result.stdout)
+            logger.info("爬虫执行成功")
+            logger.debug(crawler_result.stdout)
             
             # 检查是否保存成功
             if "文件保存失败" in crawler_result.stdout:
-                print("爬虫保存文件失败，跳过钉钉发送")
-                return
+                logger.warning("爬虫保存文件失败，跳过钉钉发送")
+                return False
         else:
-            print("爬虫执行失败")
-            print(crawler_result.stderr)
-            return
+            logger.error("爬虫执行失败")
+            logger.error(crawler_result.stderr)
+            return False
         
         # 2. 发送到钉钉群
-        print("正在发送到钉钉群...")
+        logger.info("正在发送到钉钉群...")
         send_result = subprocess.run(
             [CURRENT_PYTHON, "send_dingtalk.py"],
             cwd=PROJECT_ROOT,
             capture_output=True,
-            text=True
+            text=True,
+            timeout=300  # 设置5分钟超时
         )
         
         if send_result.returncode == 0:
-            print("钉钉消息发送成功")
-            print(send_result.stdout)
+            logger.info("钉钉消息发送成功")
+            logger.debug(send_result.stdout)
         else:
-            print("钉钉消息发送失败")
-            print(send_result.stderr)
-            return
+            logger.error("钉钉消息发送失败")
+            logger.error(send_result.stderr)
+            return False
         
-        print(f"[{datetime.now()}] 任务执行完成")
+        logger.info("任务执行完成")
+        return True
         
+    except subprocess.TimeoutExpired:
+        logger.error("任务执行超时")
+        return False
     except Exception as e:
-        print(f"执行任务时出错: {str(e)}")
+        logger.error(f"执行任务时出错: {str(e)}")
+        return False
     finally:
         # 释放内存
         import gc
         gc.collect()
-        print(f"[{datetime.now()}] 内存释放完成")
+        logger.info("内存释放完成")
 
 # 主函数
 def main():
-    print("启动定时任务调度器...")
-    print(f"当前时间: {datetime.now()}")
+    logger.info("启动定时任务调度器...")
+    logger.info(f"当前时间: {datetime.now()}")
     
     # 立即执行一次测试
-    print("立即执行一次测试...")
+    logger.info("立即执行一次测试...")
     run_crawler_and_send()
     
-    # 记录上次执行时间和状态
+    # 记录上次执行时间、状态和重试次数
     last_execution_time = datetime.now()
     last_execution_success = True
+    retry_count = 0
+    max_retries = 3  # 每天最大重试次数
     
     # 持续运行
     while True:
         try:
             now = datetime.now()
-            print(f"[{now}] 检查执行时间...")
+            logger.info(f"检查执行时间: {now}")
+            
+            # 健康检查
+            if now.minute % 30 == 0 and now.second < 10:
+                logger.info("健康检查: 定时任务调度器运行正常")
             
             # 检查是否到了执行时间（每天早上10点）
             if now.hour == 10 and now.minute == 0 and now.second < 10:
-                print(f"[{now}] 执行定时任务...")
-                try:
-                    run_crawler_and_send()
-                    last_execution_time = now
-                    last_execution_success = True
-                except Exception as e:
-                    print(f"[{now}] 定时任务执行失败: {str(e)}")
-                    last_execution_success = False
+                logger.info("执行定时任务...")
+                success = run_crawler_and_send()
+                last_execution_time = now
+                last_execution_success = success
+                if not success:
+                    retry_count = 1
+                    logger.warning(f"定时任务执行失败，开始重试 (1/{max_retries})")
+                else:
+                    retry_count = 0
+                    logger.info("定时任务执行成功，重置重试次数")
                 # 避免重复执行
                 time.sleep(60)
             
             # 异常监控：如果到了时间没有执行或者执行失败，主动执行一次
-            # 检查条件：
-            # 1. 当前时间已经过了10点
-            # 2. 今天还没有执行过任务
-            # 3. 或者上次执行失败
             today = now.date()
             last_execution_date = last_execution_time.date()
             
+            # 检查是否需要主动执行
             if now.hour >= 10 and today > last_execution_date:
-                print(f"[{now}] 发现今天还没有执行任务，主动执行一次...")
-                try:
-                    run_crawler_and_send()
-                    last_execution_time = now
-                    last_execution_success = True
-                except Exception as e:
-                    print(f"[{now}] 主动执行任务失败: {str(e)}")
-                    last_execution_success = False
+                logger.info("发现今天还没有执行任务，主动执行一次...")
+                success = run_crawler_and_send()
+                last_execution_time = now
+                last_execution_success = success
+                if not success:
+                    retry_count = 1
+                    logger.warning(f"主动执行任务失败，开始重试 (1/{max_retries})")
+                else:
+                    retry_count = 0
+                    logger.info("主动执行任务成功，重置重试次数")
             
+            # 检查是否需要重新执行失败的任务
             elif now.hour >= 10 and today == last_execution_date and not last_execution_success:
-                print(f"[{now}] 发现今天任务执行失败，重新执行一次...")
-                try:
-                    run_crawler_and_send()
-                    last_execution_time = now
-                    last_execution_success = True
-                except Exception as e:
-                    print(f"[{now}] 重新执行任务失败: {str(e)}")
-                    last_execution_success = False
+                if retry_count < max_retries:
+                    retry_count += 1
+                    logger.warning(f"发现今天任务执行失败，重新执行一次 ({retry_count}/{max_retries})...")
+                    success = run_crawler_and_send()
+                    last_execution_success = success
+                    if success:
+                        retry_count = 0
+                        logger.info("重新执行任务成功，重置重试次数")
+                    else:
+                        logger.warning(f"重新执行任务失败，等待下次重试 ({retry_count}/{max_retries})")
+                        # 增加重试间隔，避免短时间内频繁重试
+                        time.sleep(1800)  # 等待30分钟后再重试
+                else:
+                    logger.error(f"已达到最大重试次数 ({max_retries}/{max_retries})，今天不再重试")
             
             time.sleep(600)  # 每10分钟检查一次
         except Exception as e:
-            print(f"执行检查时出错: {str(e)}")
+            logger.error(f"执行检查时出错: {str(e)}")
             # 出错后短暂休眠，避免无限循环
             time.sleep(60)
 
