@@ -644,8 +644,8 @@ def main():
         logger.info(f'成功保存到: {save_path}')
         logger.info(f'爬取结果：有效{len(items)}条，失败{len(failures)}条')
         logger.info('数据已保存到daily.json，钉钉机器人将自动发送到群聊')
-        except IOError as e:
-            logger.error(f'❌ 文件保存失败：{str(e)}')
+    except IOError as e:
+        logger.error(f'❌ 文件保存失败：{str(e)}')
 
 
 if __name__ == '__main__':
