@@ -64,6 +64,11 @@ def run_crawler_and_send():
         
     except Exception as e:
         print(f"执行任务时出错: {str(e)}")
+    finally:
+        # 释放内存
+        import gc
+        gc.collect()
+        print(f"[{datetime.now()}] 内存释放完成")
 
 # 主函数
 def main():
@@ -74,8 +79,8 @@ def main():
     print("立即执行一次测试...")
     run_crawler_and_send()
     
-    # 计算下次执行时间（明天早上8点）
-    next_run = datetime.now().replace(hour=8, minute=0, second=0, microsecond=0)
+    # 计算下次执行时间（明天早上10点）
+    next_run = datetime.now().replace(hour=10, minute=0, second=0, microsecond=0)
     if next_run <= datetime.now():
         next_run += timedelta(days=1)
     
@@ -84,7 +89,7 @@ def main():
     # 持续运行
     while True:
         now = datetime.now()
-        if now.hour == 8 and now.minute == 0 and now.second < 10:
+        if now.hour == 10 and now.minute == 0 and now.second < 10:
             print(f"[{now}] 执行定时任务...")
             run_crawler_and_send()
             # 避免重复执行
