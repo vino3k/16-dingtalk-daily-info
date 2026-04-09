@@ -7,6 +7,18 @@
 import json
 import requests
 import time
+import logging
+
+# 配置日志
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.FileHandler('send_dingtalk.log'),
+        logging.StreamHandler()
+    ]
+)
+logger = logging.getLogger(__name__)
 
 # 钉钉机器人Webhook URL
 DINGTALK_WEBHOOK = "https://oapi.dingtalk.com/robot/send?access_token=0fd00d37a5cdd82dd1c851c9517c65fcb5b1f8bdab855490d74a80e83c84a6e1"
@@ -18,7 +30,7 @@ def read_daily_json():
             data = json.load(f)
         return data
     except Exception as e:
-        print(f"读取文件失败: {str(e)}")
+        logger.error(f"读取文件失败: {str(e)}")
         return None
 
 # 构建钉钉消息内容
@@ -57,7 +69,7 @@ def build_dingtalk_message(data):
 # 发送钉钉消息到指定群聊
 def send_dingtalk_message(message):
     if not message:
-        print("没有消息内容")
+        logger.warning("没有消息内容")
         return False
     
     # 构建钉钉机器人消息格式
@@ -79,41 +91,47 @@ def send_dingtalk_message(message):
         if response.status_code == 200:
             result = response.json()
             if result.get('errcode') == 0:
-                print("钉钉消息发送成功")
+                logger.info("钉钉消息发送成功")
                 return True
             else:
-                print(f"钉钉消息发送失败: {result.get('errmsg')}")
+                logger.error(f"钉钉消息发送失败: {result.get('errmsg')}")
                 return False
         else:
-            print(f"钉钉消息发送失败，状态码: {response.status_code}")
+            logger.error(f"钉钉消息发送失败，状态码: {response.status_code}")
             return False
     except Exception as e:
-        print(f"发送失败: {str(e)}")
+        logger.error(f"发送失败: {str(e)}")
         return False
 
 # 主函数
 def main():
-    print("正在读取知识产权新闻数据...")
+    logger.info("正在读取知识产权新闻数据...")
     data = read_daily_json()
     
     if not data:
-        print("无法读取数据")
+        logger.error("无法读取数据")
         return
     
-    print("正在构建钉钉消息...")
+    logger.info("正在构建钉钉消息...")
     message = build_dingtalk_message(data)
     
     if not message:
-        print("无法构建消息")
+        logger.error("无法构建消息")
         return
     
-    print("正在发送钉钉消息...")
+    logger.info("正在发送钉钉消息...")
     success = send_dingtalk_message(message)
     
     if success:
-        print("发送完成")
+        logger.info("发送完成")
     else:
-        print("发送失败")
+        logger.error("发送失败")
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    finally:
+        # 释放内存
+        import gc
+        gc.collect()
+        logger.info('内存释放完成')

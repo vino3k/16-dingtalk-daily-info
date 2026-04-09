@@ -14,6 +14,18 @@ import html2text
 from bs4 import BeautifulSoup
 from urllib.parse import urljoin, urlparse
 import shutil
+import logging
+
+# 配置日志
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.FileHandler('scraper.log'),
+        logging.StreamHandler()
+    ]
+)
+logger = logging.getLogger(__name__)
 
 # 获取当前时间的函数
 def get_current_time():
@@ -89,7 +101,7 @@ def fetch_with_requests(url):
         headers = random.choice(HEADERS_LIST)
         
         # 抓取页面
-        print(f'🔗 正在请求: {url[:100]}...')
+        logger.info(f'🔗 正在请求: {url[:100]}...')
         
         # 增加重试机制
         for attempt in range(CONFIG["RETRY_TIMES"] + 1):
@@ -97,24 +109,24 @@ def fetch_with_requests(url):
                 response = requests.get(url, headers=headers, timeout=30, verify=False, allow_redirects=True)
                 
                 if response.status_code == 200:
-                    print(f'✅ 请求成功，状态码: {response.status_code}')
+                    logger.info(f'✅ 请求成功，状态码: {response.status_code}')
                     return response.status_code, response.text
                 elif response.status_code in [403, 404, 500]:
                     # 这些状态码重试也没用，直接返回
-                    print(f'❌ 请求失败，状态码: {response.status_code}')
+                    logger.error(f'❌ 请求失败，状态码: {response.status_code}')
                     return response.status_code, None
                 else:
-                    print(f'⚠️ 请求失败，状态码: {response.status_code}，正在重试... ({attempt+1}/{CONFIG["RETRY_TIMES"]+1})')
+                    logger.warning(f'⚠️ 请求失败，状态码: {response.status_code}，正在重试... ({attempt+1}/{CONFIG["RETRY_TIMES"]+1})')
                     time.sleep(random.uniform(2, 4))
             except Exception as e:
-                print(f'⚠️ 抓取失败: {str(e)}，正在重试... ({attempt+1}/{CONFIG["RETRY_TIMES"]+1})')
+                logger.warning(f'⚠️ 抓取失败: {str(e)}，正在重试... ({attempt+1}/{CONFIG["RETRY_TIMES"]+1})')
                 time.sleep(random.uniform(2, 4))
         
         # 所有重试都失败
-        print(f'❌ 所有重试都失败')
+        logger.error(f'❌ 所有重试都失败')
         return None, None
     except Exception as e:
-        print(f'❌ 抓取失败: {str(e)}')
+        logger.error(f'❌ 抓取失败: {str(e)}')
         return None, None
 
 
@@ -261,7 +273,7 @@ def download_attachments(html, base_url, save_dir):
                 save_path = os.path.join(save_dir, filename)
                 
                 # 下载文件
-                print(f'正在下载附件: {filename}')
+                logger.info(f'正在下载附件: {filename}')
                 response = requests.get(full_url, headers=random.choice(HEADERS_LIST), timeout=30, verify=False)
                 response.raise_for_status()
                 
@@ -269,14 +281,14 @@ def download_attachments(html, base_url, save_dir):
                 with open(save_path, 'wb') as f:
                     f.write(response.content)
                 
-                print(f'附件下载成功: {save_path}')
+                logger.info(f'附件下载成功: {save_path}')
                 attachments.append(save_path)
                 
                 # 随机休眠，避免被封
                 time.sleep(random.uniform(2, 5))
                 
             except Exception as e:
-                print(f'附件下载失败: {str(e)}')
+                logger.error(f'附件下载失败: {str(e)}')
                 continue
     
     return attachments
@@ -307,6 +319,7 @@ def ocr_pdf(pdf_path, server_url):
         
         # 发送请求
         url = f"{server_url}/ocr"
+        logger.info(f'正在调用OCR服务处理PDF文件: {os.path.basename(pdf_path)}')
         response = requests.post(
             url, 
             json=data, 
@@ -322,13 +335,14 @@ def ocr_pdf(pdf_path, server_url):
             # 从响应中提取文本
             ocr_results = result.get('result', {}).get('ocrResults', [])
             full_text = "\n".join([item.get('prunedResult', {}).get('text', '') for item in ocr_results])
+            logger.info(f'PDF文件OCR处理成功: {os.path.basename(pdf_path)}')
             return full_text
         else:
-            print(f"OCR识别失败: {result.get('errorMsg', '未知错误')}")
+            logger.error(f"OCR识别失败: {result.get('errorMsg', '未知错误')}")
             return None
             
     except Exception as e:
-        print(f"OCR处理失败: {str(e)}")
+        logger.error(f"OCR处理失败: {str(e)}")
         return None
 
 
@@ -379,9 +393,9 @@ def main():
 
     for site_name, site_url in SITES:
         # 检查是否达到总爬取限制
-        if len(items) >= CONFIG["MAX_TOTAL_ITEMS"]:
-            print(f'✅ 已达到总爬取限制（{CONFIG["MAX_TOTAL_ITEMS"]}条），停止爬取')
-            break
+            if len(items) >= CONFIG["MAX_TOTAL_ITEMS"]:
+                logger.info(f'✅ 已达到总爬取限制（{CONFIG["MAX_TOTAL_ITEMS"]}条），停止爬取')
+                break
         
         # 站点间随机休眠
         time.sleep(random.uniform(*CONFIG["SLEEP_BETWEEN_SITES"]))
@@ -395,14 +409,14 @@ def main():
             
             # 提取站点下的有效链接
             valid_links = extract_links(html, site_url, max_links=CONFIG["MAX_LINKS_PER_SITE"])
-            print(f'从 {site_name} 提取到 {len(valid_links)} 个有效链接')
+            logger.info(f'从 {site_name} 提取到 {len(valid_links)} 个有效链接')
             for i, (link, anchor_text) in enumerate(valid_links):
-                print(f'链接 {i+1}: {anchor_text} - {link}')
+                logger.debug(f'链接 {i+1}: {anchor_text} - {link}')
             
             for link, anchor_text in valid_links:
                 # 检查是否达到总爬取限制
                 if len(items) >= CONFIG["MAX_TOTAL_ITEMS"]:
-                    print(f'✅ 已达到总爬取限制（{CONFIG["MAX_TOTAL_ITEMS"]}条），停止爬取')
+                    logger.info(f'✅ 已达到总爬取限制（{CONFIG["MAX_TOTAL_ITEMS"]}条），停止爬取')
                     break
                 
                 if link in seen_links:
@@ -552,13 +566,13 @@ def main():
                                         # 将PDF内容添加到正文中
                                         text += f"\n\n【PDF附件内容】\n{pdf_content}"
                                     else:
-                                        print(f'PDF OCR处理失败，文件已下载但无法识别: {pdf_path}')
+                                        logger.warning(f'PDF OCR处理失败，文件已下载但无法识别: {pdf_path}')
                                 except Exception as e:
-                                    print(f'处理PDF文件时出错: {str(e)}')
+                                    logger.error(f'处理PDF文件时出错: {str(e)}')
                         except Exception as e:
-                            print(f'附件处理失败: {str(e)}')
+                            logger.error(f'附件处理失败: {str(e)}')
                     else:
-                        print(f'文章超过24小时，跳过附件下载')
+                        logger.info(f'文章超过24小时，跳过附件下载')
                     
                     # 确保标题和正文不为空
                     if not title or not text:
@@ -599,7 +613,7 @@ def main():
                         items.append(item_data)
                         
                         # 打印当前爬取进度
-                        print(f'已爬取 {len(items)}/{CONFIG["MAX_TOTAL_ITEMS"]} 条 - {site_name}: {title[:50]}...')
+                        logger.info(f'已爬取 {len(items)}/{CONFIG["MAX_TOTAL_ITEMS"]} 条 - {site_name}: {title[:50]}...')
                     else:
                         failures.append((site_name, link, f'发布时间超过24小时，跳过'))
                     
@@ -625,14 +639,20 @@ def main():
             os.makedirs(save_dir, exist_ok=True)
         
         with open(save_path, 'w', encoding='utf-8') as f:
-            json.dump(output, f, ensure_ascii=False, indent=2)
-        
-        print(f'成功保存到: {save_path}')
-        print(f'爬取结果：有效{len(items)}条，失败{len(failures)}条')
-        print('数据已保存到daily.json，钉钉机器人将自动发送到群聊')
-    except IOError as e:
-        print(f'❌ 文件保存失败：{str(e)}')
+                json.dump(output, f, ensure_ascii=False, indent=2)
+            
+            logger.info(f'成功保存到: {save_path}')
+            logger.info(f'爬取结果：有效{len(items)}条，失败{len(failures)}条')
+            logger.info('数据已保存到daily.json，钉钉机器人将自动发送到群聊')
+        except IOError as e:
+            logger.error(f'❌ 文件保存失败：{str(e)}')
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    finally:
+        # 释放内存
+        import gc
+        gc.collect()
+        logger.info('内存释放完成')
