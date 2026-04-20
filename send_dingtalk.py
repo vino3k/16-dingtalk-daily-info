@@ -53,16 +53,12 @@ def build_dingtalk_message(data):
             title = item.get('title', '无标题')
             link = item.get('link', '#')
             date = item.get('date', '未知日期')
-            summary = item.get('summary', '无摘要')
             category = item.get('category', '未分类')
             
             message += f"{i}. {category} - {source}\n"
             message += f"标题：{title}\n"
             message += f"日期：{date}\n"
-            message += f"摘要：{summary[:100]}...\n"
             message += f"链接：{link}\n\n"
-        
-        message += "更多资讯请查看完整内容"
     
     return message
 
