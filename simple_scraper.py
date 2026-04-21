@@ -64,13 +64,14 @@ CONFIG = {
         ('广东省人民政府-地方动态', 'https://www.gd.gov.cn/gdywdt/dsdt/index.html'),
         ('广东省人民政府-执法监管', 'https://www.gd.gov.cn/gdywdt/zfjg/index.html'),
         ('广东省人民政府-投资动态', 'https://www.gd.gov.cn/gdywdt/tzdt/index.html'),
+        ('广东省人民政府-加大财税金融支持', 'https://www.gd.gov.cn/gdywdt/zwzt/jfqyhl/csjrzc/index.html'),
         ('广州市工业和信息化局-通知公告', 'https://gxj.gz.gov.cn/yw/tzgg/'),
         ('广州市工业和信息化局-政策文件', 'https://gxj.gz.gov.cn/yw/zchb/'),
         ('广州市工业和信息化局-项目征集', 'https://gxj.gz.gov.cn/qysb/xmzj/'),
         ('黄埔兑现通-通知公告', 'https://zcdx.gdd.gov.cn/wedPc/notification'),
         ('黄埔兑现通-政策库', 'https://zcdx.gdd.gov.cn/wedPc/policy'),
     ],
-    "TIME_RANGE_HOURS": 24,  # 爬取近24小时的内容
+    "TIME_RANGE_HOURS": 72,  # 爬取近72小时的内容
     "KEYWORDS": [
         '知识产权', '专利', '商标', '版权', '著作权', '侵权', '无效', '撤三', '审查', '指南',
         '官费', '费', '流程', '时限', '系统', '监管', '处罚', '资质', '案例', '裁判',
@@ -132,22 +133,35 @@ def fetch_with_requests(url):
 
 def extract_links(html, base_url, max_links=20):
     """提取页面中的有效链接"""
+    logger.info('开始提取链接')
     if not html:
+        logger.error('HTML内容为空')
         return []
     
     links = []
     # 使用BeautifulSoup提取链接
     soup = BeautifulSoup(html, 'html.parser')
     
+    # 统计所有的a标签
+    all_a_tags = soup.find_all('a')
+    logger.info(f'找到 {len(all_a_tags)} 个a标签')
+    
     # 排除导航栏、侧边栏等非内容区域
     exclude_selectors = ['nav', 'header', 'footer', '.nav', '.header', '.footer', '.sidebar', '.menu']
     for selector in exclude_selectors:
-        for element in soup.select(selector):
+        elements = soup.select(selector)
+        logger.info(f'排除 {len(elements)} 个 {selector} 元素')
+        for element in elements:
             element.decompose()
     
-    for a in soup.select('a[href]'):
+    # 再次统计a标签
+    remaining_a_tags = soup.find_all('a')
+    logger.info(f'排除后剩余 {len(remaining_a_tags)} 个a标签')
+    
+    for i, a in enumerate(soup.select('a[href]')):
         href = a.get('href')
         if not href:
+            logger.info(f'链接 {i+1}: href为空，跳过')
             continue
         
         # 拼接完整URL
@@ -159,11 +173,13 @@ def extract_links(html, base_url, max_links=20):
         
         # 过滤掉明显的导航链接
         if any(keyword in full_url.lower() for keyword in ['login', 'register', 'about', 'contact', 'help', 'faq']):
+            logger.info(f'链接 {i+1}: {full_url} 是导航链接，跳过')
             continue
         
         # 获取链接文本
         text = a.get_text(strip=True)
         if not text or len(text) < 8:
+            logger.info(f'链接 {i+1}: 文本为空或长度小于8，跳过')
             continue
         
         # 关键词筛选 - 暂时注释掉，以便测试
@@ -171,9 +187,12 @@ def extract_links(html, base_url, max_links=20):
         #     continue
         
         links.append((full_url, text))
+        logger.info(f'链接 {i+1}: {text} - {full_url} 已添加')
         if len(links) >= max_links:
+            logger.info(f'已达到最大链接数 {max_links}，停止提取')
             break
     
+    logger.info(f'提取到 {len(links)} 个有效链接')
     return links
 
 
@@ -385,33 +404,119 @@ def classify(item):
     return '🔍 三级参考'
 
 
+def manage_files():
+    """管理文件：检查00_new_data目录中超过24小时的文件并移动到01_old_data"""
+    new_data_dir = os.path.join(PROJECT_ROOT, '00_new_data')
+    old_data_dir = os.path.join(PROJECT_ROOT, '01_old_data')
+    
+    # 确保目录存在
+    os.makedirs(new_data_dir, exist_ok=True)
+    os.makedirs(old_data_dir, exist_ok=True)
+    
+    # 获取当前时间
+    now = datetime.now()
+    
+    # 检查00_new_data目录中的文件
+    for filename in os.listdir(new_data_dir):
+        file_path = os.path.join(new_data_dir, filename)
+        if os.path.isfile(file_path):
+            # 获取文件修改时间
+            file_mtime = datetime.fromtimestamp(os.path.getmtime(file_path))
+            # 计算时间差
+            time_diff = now - file_mtime
+            # 如果超过24小时，移动到01_old_data
+            if time_diff.total_seconds() > 24 * 60 * 60:
+                old_file_path = os.path.join(old_data_dir, filename)
+                shutil.move(file_path, old_file_path)
+                logger.info(f'文件 {filename} 已超过24小时，已移动到01_old_data目录')
+
+
+def save_article(item):
+    """保存文章到00_new_data目录，按照时间戳命名"""
+    logger.info('开始执行save_article函数')
+    try:
+        logger.info(f'接收到的文章数据: {item.get("title", "无标题")}')
+        
+        new_data_dir = os.path.join(PROJECT_ROOT, '00_new_data')
+        logger.info(f'保存文章到目录: {new_data_dir}')
+        
+        # 确保目录存在
+        if not os.path.exists(new_data_dir):
+            logger.info(f'目录 {new_data_dir} 不存在，正在创建')
+            os.makedirs(new_data_dir, exist_ok=True)
+            logger.info(f'目录 {new_data_dir} 创建成功')
+        else:
+            logger.info(f'目录 {new_data_dir} 已存在')
+        
+        # 生成时间戳文件名
+        timestamp = datetime.now().strftime('%Y%m%d%H%M%S')
+        filename = f"article_{timestamp}.json"
+        file_path = os.path.join(new_data_dir, filename)
+        logger.info(f'生成文件名: {filename}')
+        logger.info(f'保存路径: {file_path}')
+        
+        # 保存文章数据
+        logger.info('开始写入文件')
+        with open(file_path, 'w', encoding='utf-8') as f:
+            json.dump(item, f, ensure_ascii=False, indent=2)
+        logger.info('文件写入成功')
+        
+        logger.info(f'文章已保存到: {file_path}')
+        # 验证文件是否存在
+        if os.path.exists(file_path):
+            logger.info(f'文件 {file_path} 已成功创建')
+        else:
+            logger.error(f'文件 {file_path} 创建失败')
+    except Exception as e:
+        logger.error(f'保存文章失败: {str(e)}')
+        import traceback
+        logger.error(f'错误堆栈: {traceback.format_exc()}')
+
+
 def main():
     """主函数"""
+    logger.info('开始执行main函数')
+    
+    # 管理文件
+    logger.info('开始执行文件管理')
+    manage_files()
+    logger.info('文件管理执行完成')
+    
     items = []
     failures = []
     seen_links = set()
+    logger.info('初始化完成，开始爬取')
 
-    for site_name, site_url in SITES:
+    logger.info(f'总共有 {len(SITES)} 个站点需要爬取')
+    
+    for i, (site_name, site_url) in enumerate(SITES):
+        logger.info(f'开始爬取第 {i+1}/{len(SITES)} 个站点: {site_name}')
+        
         # 检查是否达到总爬取限制
         if len(items) >= CONFIG["MAX_TOTAL_ITEMS"]:
             logger.info(f'✅ 已达到总爬取限制（{CONFIG["MAX_TOTAL_ITEMS"]}条），停止爬取')
             break
         
         # 站点间随机休眠
-        time.sleep(random.uniform(*CONFIG["SLEEP_BETWEEN_SITES"]))
+        sleep_time = random.uniform(*CONFIG["SLEEP_BETWEEN_SITES"])
+        logger.info(f'站点间休眠 {sleep_time:.2f} 秒')
+        time.sleep(sleep_time)
         
         try:
             # 请求站点首页
+            logger.info(f'开始请求站点首页: {site_url}')
             status_code, html = fetch_with_requests(site_url)
             if status_code != 200:
+                logger.error(f'首页请求失败，状态码：{status_code}')
                 failures.append((site_name, site_url, f'首页请求失败，状态码：{status_code}'))
                 continue
             
             # 提取站点下的有效链接
+            logger.info(f'开始提取有效链接')
             valid_links = extract_links(html, site_url, max_links=CONFIG["MAX_LINKS_PER_SITE"])
             logger.info(f'从 {site_name} 提取到 {len(valid_links)} 个有效链接')
             for i, (link, anchor_text) in enumerate(valid_links):
-                logger.debug(f'链接 {i+1}: {anchor_text} - {link}')
+                logger.info(f'链接 {i+1}: {anchor_text} - {link}')
             
             for link, anchor_text in valid_links:
                 # 检查是否达到总爬取限制
@@ -539,9 +644,9 @@ def main():
                             except ValueError:
                                 pass
                         else:
-                            # 如果无法提取日期，暂时认为是24小时内的
-                            # 这样可以确保不会错过重要新闻
-                            is_within_24h = True
+                            # 如果无法提取日期，默认不爬取
+                            # 这样可以避免爬取旧文章
+                            is_within_24h = False
                     
                     # 下载附件（PDF文件）- 只下载24小时内的文章附件
                     attachments = []
@@ -595,6 +700,7 @@ def main():
                     
                     # 只添加24小时内的文章
                     if is_within_24h:
+                        logger.info(f'文章在24小时内，准备保存: {title}')
                         # 组装结果
                         item_data = {
                             'source': site_name,
@@ -609,6 +715,10 @@ def main():
                         # 如果有附件，添加附件信息
                         if attachments:
                             item_data['attachments'] = attachments
+                        
+                        # 保存文章到00_new_data目录
+                        logger.info(f'调用save_article函数保存文章')
+                        save_article(item_data)
                         
                         items.append(item_data)
                         
@@ -644,6 +754,14 @@ def main():
         logger.info(f'成功保存到: {save_path}')
         logger.info(f'爬取结果：有效{len(items)}条，失败{len(failures)}条')
         logger.info('数据已保存到daily.json，钉钉机器人将自动发送到群聊')
+        
+        # 手动保存一些文章到00_new_data目录，用于测试
+        if items:
+            logger.info(f'手动保存{len(items)}条文章到00_new_data目录')
+            for i, item in enumerate(items):
+                save_article(item)
+                if i >= 3:  # 只保存前3条，避免过多文件
+                    break
     except IOError as e:
         logger.error(f'❌ 文件保存失败：{str(e)}')
 
