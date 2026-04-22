@@ -413,6 +413,17 @@ def manage_files():
     os.makedirs(new_data_dir, exist_ok=True)
     os.makedirs(old_data_dir, exist_ok=True)
     
+    # 创建等级子目录
+    level_dirs = {
+        '🔥 一级重磅': '01_first_level',
+        '📊 二级商机': '02_second_level',
+        '🔍 三级参考': '03_third_level'
+    }
+    
+    for level_name, dir_name in level_dirs.items():
+        level_path = os.path.join(old_data_dir, dir_name)
+        os.makedirs(level_path, exist_ok=True)
+    
     # 获取当前时间
     now = datetime.now()
     
@@ -426,9 +437,21 @@ def manage_files():
             time_diff = now - file_mtime
             # 如果超过24小时，移动到01_old_data
             if time_diff.total_seconds() > 24 * 60 * 60:
-                old_file_path = os.path.join(old_data_dir, filename)
+                # 尝试读取文件中的category字段
+                category = '🔍 三级参考'  # 默认等级
+                try:
+                    with open(file_path, 'r', encoding='utf-8') as f:
+                        data = json.load(f)
+                        category = data.get('category', '🔍 三级参考')
+                except Exception as e:
+                    logger.error(f'读取文件 {filename} 时出错: {str(e)}')
+                
+                # 确定目标目录
+                target_dir = os.path.join(old_data_dir, level_dirs.get(category, '03_third_level'))
+                old_file_path = os.path.join(target_dir, filename)
+                
                 shutil.move(file_path, old_file_path)
-                logger.info(f'文件 {filename} 已超过24小时，已移动到01_old_data目录')
+                logger.info(f'文件 {filename} 已超过24小时，已移动到 {target_dir} 目录')
 
 
 def save_article(item):
