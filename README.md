@@ -7,62 +7,90 @@
 ## 功能特性
 
 - **定时爬虫**：每天早上8点自动爬取最新资讯
-- **24小时过滤**：只抓取24小时内发布的最新内容
+- **时间范围过滤**：只抓取指定时间范围内发布的最新内容（默认72小时）
 - **多网站多板块支持**：支持多个政府部门网站的不同板块
 - **智能过滤**：根据关键词过滤相关内容
 - **自动分类**：对资讯进行分类（一级重磅、二级商机、三级参考）
-- **自动摘要**：为每条资讯生成摘要
 - **附件处理**：下载并OCR处理PDF附件
 - **钉钉推送**：自动将抓取的资讯发送到指定钉钉群
+- **文件管理**：自动将过期文件按分类移动到归档目录
 - **错误处理**：包含完善的错误处理和日志记录
 
 ## 支持的网站与板块
 
 ### 1. 国家知识产权局（CNIPA）
-- 政策解读
-- 政策文件公告
-- 政策文件通知
-- 局要闻
+- 政策解读（https://www.cnipa.gov.cn/col/col66/index.html）
+- 政策文件公告（https://www.cnipa.gov.cn/col/col74/index.html）
+- 政策文件通知（https://www.cnipa.gov.cn/col/col75/index.html）
+- 局要闻（https://www.cnipa.gov.cn/col/col53/index.html）
 
-### 2. 广东省科技厅
-- 通知公告
-- 政务动态
-- 科技资讯
-- 媒体聚焦
+### 2. 工业和信息化部
+- 时政要闻（https://www.miit.gov.cn/xwfb/szyw/index.html）
+- 工信动态（https://www.miit.gov.cn/xwfb/gxdt/index.html）
+- 政策文件库（https://www.miit.gov.cn/search/zcwjk.html）
+- 法律法规（https://www.miit.gov.cn/zwgk/zcwj/flfg/index.html）
 
-### 3. 广东省人民政府
-- 要闻
-- 部门动态
-- 地方动态
-- 执法监管
-- 投资动态
+### 3. 广东省科技厅
+- 通知公告（http://gdstc.gd.gov.cn/zwgk_n/tzgg/index.html）
+- 政务动态（http://gdstc.gd.gov.cn/zwgk_n/zwdt/index.html）
+- 科技资讯（http://gdstc.gd.gov.cn/kjzx_n/gdkj_n/index.html）
+- 媒体聚焦（http://gdstc.gd.gov.cn/kjzx_n/mtjj/index.html）
 
-### 4. 广州市工业和信息化局
-- 通知公告
-- 政策文件
-- 项目征集
+### 4. 广东省人民政府
+- 要闻（https://www.gd.gov.cn/gdywdt/gdyw/index.html）
+- 部门动态（https://www.gd.gov.cn/gdywdt/bmdt/index.html）
+- 地方动态（https://www.gd.gov.cn/gdywdt/dsdt/index.html）
+- 执法监管（https://www.gd.gov.cn/gdywdt/zfjg/index.html）
+- 投资动态（https://www.gd.gov.cn/gdywdt/tzdt/index.html）
+- 加大财税金融支持（https://www.gd.gov.cn/gdywdt/zwzt/jfqyhl/csjrzc/index.html）
 
-### 5. 黄埔兑现通
-- 通知公告
-- 政策库
+### 5. 广州市工业和信息化局
+- 通知公告（https://gxj.gz.gov.cn/yw/tzgg/）
+- 政策文件（https://gxj.gz.gov.cn/yw/zchb/）
+- 项目征集（https://gxj.gz.gov.cn/qysb/xmzj/）
 
-### 6. 其他
-- 中国知识产权新闻
-- 工信部相关板块
+### 6. 黄埔兑现通
+- 通知公告（https://zcdx.gdd.gov.cn/wedPc/notification）
+- 政策库（https://zcdx.gdd.gov.cn/wedPc/policy）
 
 ## 系统架构
 
 ```
-├── simple_scraper.py     # 核心爬虫脚本
-├── send_dingtalk.py      # 钉钉发送脚本
-├── schedule_task_simple.py # 定时任务调度器
-├── daily.json            # 爬取结果存储
-├── pdf_ocr_client.py     # PDF OCR处理客户端
-├── config.json           # 配置文件
-├── README.md             # 项目说明文档
-├── attachments/          # 附件存储目录
-└── 01_old_data/          # 旧数据备份
+├── simple_scraper.py          # 核心爬虫脚本
+├── send_dingtalk.py           # 钉钉发送脚本
+├── schedule_task_simple.py    # 定时任务调度器
+├── daily_fetch.py             # 备用爬虫脚本
+├── pdf_ocr_client.py          # PDF OCR处理客户端
+├── daily.json                 # 爬取结果存储
+├── config.json                # 服务器配置文件
+├── ecosystem.config.js        # PM2配置文件
+├── scraper.log                # 爬虫日志
+├── send_dingtalk.log          # 钉钉发送日志
+├── attachments/               # 附件存储目录
+├── 00_new_data/               # 新爬取文章（24小时内）
+├── 01_old_data/               # 旧数据归档
+│   ├── 01_first_level/        # 一级重磅文章
+│   ├── 02_second_level/       # 二级商机文章
+│   └── 03_third_level/        # 三级参考文章
+└── venv/                      # 虚拟环境
 ```
+
+## 目录说明
+
+| 目录 | 说明 |
+|------|------|
+| `00_new_data/` | 存储最近爬取的文章，文件格式为JSON |
+| `01_old_data/01_first_level/` | 存储"🔥 一级重磅"分类的过期文章 |
+| `01_old_data/02_second_level/` | 存储"📊 二级商机"分类的过期文章 |
+| `01_old_data/03_third_level/` | 存储"🔍 三级参考"分类的过期文章 |
+| `attachments/` | 存储下载的PDF附件 |
+
+## 文件管理规则
+
+1. **文件移动触发**：每次运行爬虫时自动执行文件管理
+2. **移动条件**：文件修改时间超过24小时
+3. **分类移动**：根据文章的`category`字段移动到对应子目录
+4. **默认处理**：无法识别分类时，默认移动到三级参考目录
 
 ## 环境要求
 
@@ -70,14 +98,15 @@
 - requests
 - beautifulsoup4
 - html2text
-- schedule (用于定时任务)
+- schedule（用于定时任务）
 
 ## 开发环境设置
 
 ### 1. 克隆项目
-#进入目录
-cd /data/16-dingtalk-daily-info
 
+```bash
+# 进入目录
+cd /data/16-dingtalk-daily-info
 
 # 从Git仓库克隆项目
 git clone vino@192.168.2.27:/data/git-share/16-dingtalk-daily-info.git
@@ -92,7 +121,7 @@ python3 -m venv venv
 
 # 激活虚拟环境
 # Windows
-env\Scripts\activate
+venv\Scripts\activate
 # Linux/Mac
 # source venv/bin/activate
 ```
@@ -240,9 +269,9 @@ PM2是一个进程管理器，可以更方便地管理后台运行的应用程�
 npm install -g pm2
 ```
 
-#### 3.2 创建PM2配置文件
+#### 3.2 PM2配置文件
 
-在项目根目录创建 `ecosystem.config.js` 文件：
+项目根目录已包含 `ecosystem.config.js` 文件：
 
 ```javascript
 module.exports = {
@@ -250,7 +279,7 @@ module.exports = {
     {
       name: 'dingtalk-daily',
       script: 'schedule_task_simple.py',
-      interpreter: './venv/bin/python', // 指定虚拟环境中的Python解释器
+      interpreter: './venv/bin/python',
       instances: 1,
       autorestart: true,
       watch: false,
@@ -298,8 +327,6 @@ pm2 startup
 pm2 save
 ```
 
-这样，当服务器重启时，PM2会自动启动项目，确保定时任务能够正常运行。
-
 ## 验证流程
 
 ### 1. 测试爬虫功能
@@ -313,6 +340,7 @@ python simple_scraper.py
 
 # 查看输出，确认爬虫是否成功运行
 # 检查 daily.json 文件是否生成
+# 检查 00_new_data 目录是否有新文件
 
 # 退出虚拟环境
 deactivate
@@ -334,7 +362,20 @@ python send_dingtalk.py
 deactivate
 ```
 
-### 3. 测试定时任务
+### 3. 测试文件移动功能
+
+```bash
+# 创建测试文件（修改时间为25小时前）
+# 在 00_new_data 目录中创建测试文件
+# 修改文件的修改时间为24小时前
+
+# 运行爬虫触发文件移动
+python simple_scraper.py
+
+# 检查 01_old_data 子目录是否有文件移动过来
+```
+
+### 4. 测试定时任务
 
 ```bash
 # 启动定时任务后台
@@ -352,23 +393,41 @@ tail -f schedule.log
 
 在 `simple_scraper.py` 文件中，可以修改以下配置：
 
-- `SITES`：要爬取的网站列表和板块
-- `TIME_RANGE_HOURS`：时间范围（默认24小时）
-- `KEYWORDS`：关键词列表
-- `MAX_LINKS_PER_SITE`：每个站点最多爬取的链接数
-- `MAX_TOTAL_ITEMS`：总爬取限制
-- `SLEEP_BETWEEN_SITES`：站点间休眠时间
-- `SLEEP_BETWEEN_LINKS`：链接间休眠时间
-- `RETRY_TIMES`：重试次数
-- `SUMMARY_MAX_LEN`：摘要最大长度
-- `ATTACHMENTS_DIR`：附件存储目录
-- `PDF_SERVER_URL`：OCR服务器地址
+| 配置项 | 默认值 | 说明 |
+|--------|--------|------|
+| `SITES` | - | 要爬取的网站列表和板块 |
+| `TIME_RANGE_HOURS` | 72 | 时间范围（小时） |
+| `KEYWORDS` | - | 关键词列表 |
+| `MAX_LINKS_PER_SITE` | 5 | 每个站点最多爬取的链接数 |
+| `MAX_TOTAL_ITEMS` | 50 | 总爬取限制 |
+| `SLEEP_BETWEEN_SITES` | (5, 10) | 站点间休眠时间范围 |
+| `SLEEP_BETWEEN_LINKS` | (3, 6) | 链接间休眠时间范围 |
+| `RETRY_TIMES` | 2 | 重试次数 |
+| `SUMMARY_MAX_LEN` | 300 | 摘要最大长度 |
+| `ATTACHMENTS_DIR` | "attachments" | 附件存储目录 |
+| `PDF_SERVER_URL` | "http://192.168.2.51:8000" | OCR服务器地址 |
 
 ### send_dingtalk.py 配置
 
 在 `send_dingtalk.py` 文件中，需要修改：
 
-- `DINGTALK_WEBHOOK`：钉钉机器人的Webhook URL
+| 配置项 | 说明 |
+|--------|------|
+| `DINGTALK_WEBHOOK` | 钉钉机器人的Webhook URL |
+
+### 钉钉消息格式
+
+钉钉消息包含以下字段（不含summary字段）：
+
+```
+【知识产权每日资讯】
+生成时间：2026-04-30 10:00:00
+
+1. 🔥 一级重磅 - 广东省科技厅-通知公告
+标题：XXX
+日期：2026-04-30
+链接：http://xxx
+```
 
 ## 故障排除
 
@@ -376,18 +435,34 @@ tail -f schedule.log
 
 - 检查网络连接
 - 检查网站是否可访问
-- 查看错误日志
+- 查看错误日志（scraper.log）
 - 尝试增加重试次数
 - 检查关键词过滤是否过于严格
+- 检查时间范围设置是否合理
 
-### 2. 钉钉发送失败
+### 2. 爬取旧文章
+
+- 检查 `is_within_24h` 初始值是否为 `False`
+- 检查日期解析逻辑是否正确
+- 检查URL日期提取正则是否匹配
+- 确保无法提取日期时默认不爬取
+
+### 3. 钉钉发送失败
 
 - 检查Webhook URL是否正确
 - 检查网络连接
 - 查看钉钉机器人是否被禁用
 - 检查消息格式是否正确
+- 查看日志（send_dingtalk.log）
 
-### 3. 定时任务不执行
+### 4. 文件移动失败
+
+- 检查目录权限是否正确
+- 检查 `manage_files()` 函数是否被调用
+- 检查文件修改时间是否超过24小时
+- 检查 `category` 字段是否正确
+
+### 5. 定时任务不执行
 
 - 检查crontab配置是否正确
 - 检查Python路径是否正确
@@ -395,11 +470,20 @@ tail -f schedule.log
 - 确保脚本有执行权限
 - 检查虚拟环境路径是否正确
 
-### 4. OCR处理失败
+### 6. OCR处理失败
 
-- 检查OCR服务器是否运行
+- 检查OCR服务器是否运行（http://192.168.2.51:8000）
 - 检查网络连接
 - 检查PDF文件是否损坏
+
+### 7. 编码错误（Windows）
+
+```
+UnicodeEncodeError: 'gbk' codec can't encode character...
+```
+
+- 在终端执行 `chcp 65001` 设置UTF-8编码
+- 或修改日志配置指定UTF-8编码
 
 ## 上线准备
 
@@ -409,6 +493,8 @@ tail -f schedule.log
 - 验证所有功能都能正常工作
 - 检查日志输出是否正常
 - 测试附件下载和OCR功能
+- 验证文件自动移动功能
+- 测试钉钉推送格式
 
 ### 2. 正式环境部署
 
@@ -426,6 +512,7 @@ tail -f schedule.log
 - 及时更新网站列表和关键词
 - 定期备份数据
 - 监控OCR服务器状态
+- 定期清理旧数据目录
 
 ## 扩展建议
 
@@ -435,6 +522,8 @@ tail -f schedule.log
 - **支持更多通知渠道**：如邮件、企业微信等
 - **添加用户界面**：提供Web界面管理爬虫和查看结果
 - **优化OCR处理**：支持更多文件格式
+- **增加代理支持**：支持代理IP轮换
+- **添加数据库存储**：使用数据库替代文件存储
 
 ## 注意事项
 
@@ -445,6 +534,7 @@ tail -f schedule.log
 - 确保服务器时间准确，避免定时任务执行错误
 - 定期清理附件目录，避免磁盘空间不足
 - 确保OCR服务器稳定运行
+- 注意Windows环境下的编码问题
 
 ## 许可证
 
