@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+.venv/
+
+# 日志文件
+*.log
+scraper.log
+send_dingtalk.log
+schedule_task.log
+pm2-*.log
+
+# 运行时数据
+00_new_data/
+01_old_data/01_first_level/
+01_old_data/02_second_level/
+01_old_data/03_third_level/
+attachments/
+02_pdf_to_txt/
+
+# 临时测试文件
+test_files/
+test_logs/
+check_directory.py
+test_extract_links.py
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 系统文件
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 数据文件
+daily.json
