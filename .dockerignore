@@ -1,0 +1,15 @@
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.env
+.git/
+.gitignore
+*.log
+00_new_data/
+01_old_data/
+attachments/
+pm2-*.log
+ecosystem.config.js
+manage.py

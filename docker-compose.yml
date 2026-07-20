@@ -1,0 +1,25 @@
+networks:
+  biz-net:
+    external: true
+
+services:
+  16-dingtalk-daily-info:
+    build: ./code/16-dingtalk-daily-info
+    container_name: 16-dingtalk-daily-info
+    networks:
+      - biz-net
+    volumes:
+      - ./files/16-dingtalk-daily-info/00_new_data:/app/00_new_data
+      - ./files/16-dingtalk-daily-info/01_old_data:/app/01_old_data
+      - ./files/16-dingtalk-daily-info/attachments:/app/attachments
+      - ./files/16-dingtalk-daily-info/daily.json:/app/daily.json
+
+      - ./logs/16-dingtalk-daily-info/scraper.log:/app/scraper.log
+      - ./logs/16-dingtalk-daily-info/schedule_task.log:/app/schedule_task.log
+      - ./logs/16-dingtalk-daily-info/send_dingtalk.log:/app/send_dingtalk.log
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: "512M"
+    restart: always
