@@ -16,7 +16,7 @@ logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(levelname)s - %(message)s',
     handlers=[
-        logging.FileHandler('schedule_task.log'),
+        logging.FileHandler('logs/schedule_task.log'),
         logging.StreamHandler()
     ]
 )

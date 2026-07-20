@@ -14,7 +14,7 @@ logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(levelname)s - %(message)s',
     handlers=[
-        logging.FileHandler('send_dingtalk.log'),
+        logging.FileHandler('logs/send_dingtalk.log'),
         logging.StreamHandler()
     ]
 )

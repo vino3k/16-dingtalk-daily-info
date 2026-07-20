@@ -13,10 +13,7 @@ services:
       - ./files/16-dingtalk-daily-info/01_old_data:/app/01_old_data
       - ./files/16-dingtalk-daily-info/attachments:/app/attachments
       - ./files/16-dingtalk-daily-info/data:/app/data
-
-      - ./logs/16-dingtalk-daily-info/scraper.log:/app/scraper.log
-      - ./logs/16-dingtalk-daily-info/schedule_task.log:/app/schedule_task.log
-      - ./logs/16-dingtalk-daily-info/send_dingtalk.log:/app/send_dingtalk.log
+      - ./logs/16-dingtalk-daily-info:/app/logs
     deploy:
       resources:
         limits:

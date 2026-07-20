@@ -325,9 +325,7 @@ services:
 | `./files/16-dingtalk-daily-info/01_old_data` | `/app/01_old_data` | 旧数据归档（含子目录） |
 | `./files/16-dingtalk-daily-info/attachments` | `/app/attachments` | PDF附件 |
 | `./files/16-dingtalk-daily-info/data` | `/app/data` | 数据文件目录（存放daily.json等） |
-| `./logs/16-dingtalk-daily-info/scraper.log` | `/app/scraper.log` | 爬虫日志 |
-| `./logs/16-dingtalk-daily-info/schedule_task.log` | `/app/schedule_task.log` | 定时任务日志 |
-| `./logs/16-dingtalk-daily-info/send_dingtalk.log` | `/app/send_dingtalk.log` | 钉钉发送日志 |
+| `./logs/16-dingtalk-daily-info` | `/app/logs` | 日志目录（存放所有日志文件） |
 
 #### 7. Docker常用命令
 
