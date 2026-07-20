@@ -7,7 +7,7 @@
 ## 功能特性
 
 - **定时爬虫**：每天早上8点自动爬取最新资讯
-- **时间范围过滤**：只抓取指定时间范围内发布的最新内容（默认72小时）
+- **时间范围过滤**：只抓取指定时间范围内发布的最新内容（默认24小时）
 - **多网站多板块支持**：支持多个政府部门网站的不同板块
 - **智能过滤**：根据关键词过滤相关内容
 - **自动分类**：对资讯进行分类（一级重磅、二级商机、三级参考）
@@ -36,22 +36,20 @@
 - 科技资讯（http://gdstc.gd.gov.cn/kjzx_n/gdkj_n/index.html）
 - 媒体聚焦（http://gdstc.gd.gov.cn/kjzx_n/mtjj/index.html）
 
-### 4. 广东省人民政府
-- 要闻（https://www.gd.gov.cn/gdywdt/gdyw/index.html）
-- 部门动态（https://www.gd.gov.cn/gdywdt/bmdt/index.html）
-- 地方动态（https://www.gd.gov.cn/gdywdt/dsdt/index.html）
-- 执法监管（https://www.gd.gov.cn/gdywdt/zfjg/index.html）
-- 投资动态（https://www.gd.gov.cn/gdywdt/tzdt/index.html）
-- 加大财税金融支持（https://www.gd.gov.cn/gdywdt/zwzt/jfqyhl/csjrzc/index.html）
-
-### 5. 广州市工业和信息化局
+### 4. 广州市工业和信息化局
 - 通知公告（https://gxj.gz.gov.cn/yw/tzgg/）
 - 政策文件（https://gxj.gz.gov.cn/yw/zchb/）
 - 项目征集（https://gxj.gz.gov.cn/qysb/xmzj/）
 
-### 6. 黄埔兑现通
+### 5. 黄埔兑现通
 - 通知公告（https://zcdx.gdd.gov.cn/wedPc/notification）
 - 政策库（https://zcdx.gdd.gov.cn/wedPc/policy）
+
+### 6. 广州市场监督管理局
+- 知识产权专栏-通知公告（https://scjgj.gz.gov.cn/ztzl/zscqzl/tzgg/）
+- 知识产权专栏-知识产权信息统计（https://scjgj.gz.gov.cn/ztzl/zscqzl/zscqxxtj/）
+- 政务动态（https://scjgj.gz.gov.cn/zwdt/gzdt/index.html）
+- 标准化专题（https://scjgj.gz.gov.cn/ztzl/bzhzt/gzsdfbztg/）
 
 ## 系统架构
 
@@ -61,8 +59,13 @@
 ├── schedule_task_simple.py    # 定时任务调度器
 ├── daily_fetch.py             # 备用爬虫脚本
 ├── pdf_ocr_client.py          # PDF OCR处理客户端
+├── manage.py                  # 一键管理脚本（启动/停止/查看）
 ├── daily.json                 # 爬取结果存储
 ├── config.json                # 服务器配置文件
+├── requirements.txt           # Python依赖列表
+├── Dockerfile                 # Docker镜像构建文件
+├── docker-compose.yml         # Docker Compose配置
+├── .dockerignore              # Docker忽略文件
 ├── ecosystem.config.js        # PM2配置文件
 ├── scraper.log                # 爬虫日志
 ├── send_dingtalk.log          # 钉钉发送日志
@@ -137,6 +140,30 @@ pip install requests beautifulsoup4 html2text schedule
 1. 编辑 `simple_scraper.py` 文件，调整配置参数
 2. 编辑 `send_dingtalk.py` 文件，设置钉钉机器人Webhook URL
 
+### 5. 使用一键管理脚本
+
+项目提供 `manage.py` 脚本，支持一键启动、停止、查看任务状态：
+
+```bash
+# 查看帮助
+python manage.py
+
+# 启动定时任务（后台运行）
+python manage.py start
+
+# 停止定时任务
+python manage.py stop
+
+# 查看任务状态和日志
+python manage.py status
+
+# 立即运行爬虫
+python manage.py run
+
+# 发送钉钉消息
+python manage.py send
+```
+
 ## 开发流程与Git操作
 
 ### 1. 初始化Git仓库（首次使用）
@@ -174,7 +201,9 @@ git pull origin master
 
 ## CentOS 正式环境部署
 
-### 1. 系统准备
+### 方式一：传统部署（Python虚拟环境）
+
+#### 1. 系统准备
 
 ```bash
 # 安装系统依赖
@@ -185,14 +214,14 @@ sudo mkdir -p /opt/dingtalk-daily
 cd /opt/dingtalk-daily
 ```
 
-### 2. 克隆项目
+#### 2. 克隆项目
 
 ```bash
 # 克隆项目
 git clone vino@192.168.2.27:/data/git-share/16-dingtalk-daily-info.git .
 ```
 
-### 3. 创建虚拟环境
+#### 3. 创建虚拟环境
 
 ```bash
 # 创建虚拟环境
@@ -208,13 +237,13 @@ pip install requests beautifulsoup4 html2text schedule
 deactivate
 ```
 
-### 4. 配置钉钉机器人
+#### 4. 配置钉钉机器人
 
 1. 在钉钉群中添加自定义机器人
 2. 复制机器人的Webhook URL
 3. 编辑 `send_dingtalk.py` 文件，将Webhook URL替换为实际的URL
 
-### 5. 配置定时任务
+#### 5. 配置定时任务
 
 ```bash
 # 编辑定时任务
@@ -222,6 +251,102 @@ crontab -e
 
 # 添加以下内容（每天早上8点执行）
 0 8 * * * cd /opt/dingtalk-daily && /opt/dingtalk-daily/venv/bin/python schedule_task_simple.py >> /opt/dingtalk-daily/cron.log 2>&1
+```
+
+### 方式二：Docker部署（推荐）
+
+#### 1. 系统准备
+
+```bash
+# 创建项目目录
+mkdir -p /data/dingtalk-daily/{00_new_data,01_old_data/01_first_level,01_old_data/02_second_level,01_old_data/03_third_level,attachments}
+cd /data/dingtalk-daily
+```
+
+#### 2. 克隆项目
+
+```bash
+git clone vino@192.168.2.27:/data/git-share/16-dingtalk-daily-info.git .
+```
+
+#### 3. 配置文件
+
+确保 `send_dingtalk.py` 中的钉钉Webhook URL已正确配置。
+
+#### 4. 启动容器
+
+```bash
+# 构建并启动容器
+docker-compose up -d
+
+# 查看容器状态
+docker-compose ps
+
+# 查看日志
+docker logs -f dingtalk-daily
+```
+
+#### 5. Docker Compose配置说明
+
+项目根目录已包含 `docker-compose.yml` 文件：
+
+```yaml
+networks:
+  biz-net:
+    external: true
+
+services:
+  dingtalk-daily:
+    build: .
+    container_name: dingtalk-daily
+    networks:
+      - biz-net
+    volumes:
+      - ./00_new_data:/app/00_new_data
+      - ./01_old_data:/app/01_old_data
+      - ./attachments:/app/attachments
+      - ./daily.json:/app/daily.json
+      - ./scraper.log:/app/scraper.log
+      - ./schedule_task.log:/app/schedule_task.log
+      - ./send_dingtalk.log:/app/send_dingtalk.log
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: "512M"
+    restart: always
+```
+
+#### 6. 挂载目录说明
+
+| 宿主机目录 | 容器内路径 | 用途 |
+|-----------|-----------|------|
+| `./files/16-dingtalk-daily-info/00_new_data` | `/app/00_new_data` | 新爬取文章 |
+| `./files/16-dingtalk-daily-info/01_old_data` | `/app/01_old_data` | 旧数据归档（含子目录） |
+| `./files/16-dingtalk-daily-info/attachments` | `/app/attachments` | PDF附件 |
+| `./files/16-dingtalk-daily-info/data` | `/app/data` | 数据文件目录（存放daily.json等） |
+| `./logs/16-dingtalk-daily-info/scraper.log` | `/app/scraper.log` | 爬虫日志 |
+| `./logs/16-dingtalk-daily-info/schedule_task.log` | `/app/schedule_task.log` | 定时任务日志 |
+| `./logs/16-dingtalk-daily-info/send_dingtalk.log` | `/app/send_dingtalk.log` | 钉钉发送日志 |
+
+#### 7. Docker常用命令
+
+```bash
+# 停止容器
+docker-compose down
+
+# 重启容器
+docker-compose restart
+
+# 查看容器日志
+docker logs -f dingtalk-daily
+
+# 进入容器
+docker exec -it dingtalk-daily bash
+
+# 更新代码后重新构建
+git pull
+docker-compose up -d --build
 ```
 
 ## 运行方式
@@ -396,7 +521,7 @@ tail -f schedule.log
 | 配置项 | 默认值 | 说明 |
 |--------|--------|------|
 | `SITES` | - | 要爬取的网站列表和板块 |
-| `TIME_RANGE_HOURS` | 72 | 时间范围（小时） |
+| `TIME_RANGE_HOURS` | 24 | 时间范围（小时） |
 | `KEYWORDS` | - | 关键词列表 |
 | `MAX_LINKS_PER_SITE` | 5 | 每个站点最多爬取的链接数 |
 | `MAX_TOTAL_ITEMS` | 50 | 总爬取限制 |

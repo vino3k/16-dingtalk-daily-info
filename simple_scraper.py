@@ -69,7 +69,7 @@ CONFIG = {
         ('广州市场监督管理局-政务动态', 'https://scjgj.gz.gov.cn/zwdt/gzdt/index.html'),
         ('广州市场监督管理局-标准化专题', 'https://scjgj.gz.gov.cn/ztzl/bzhzt/gzsdfbztg/'),
     ],
-    "TIME_RANGE_HOURS": 72,  # 爬取近72小时的内容
+    "TIME_RANGE_HOURS": 24,  # 爬取近24小时的内容
     "KEYWORDS": [
         '知识产权', '专利', '商标', '版权', '著作权', '侵权', '无效', '撤三', '审查', '指南',
         '官费', '费', '流程', '时限', '系统', '监管', '处罚', '资质', '案例', '裁判',
@@ -763,8 +763,8 @@ def main():
 
     # 保存文件（确保目录存在）
     try:
-        # 保存到daily.json文件，供钉钉机器人读取
-        save_path = os.path.join(PROJECT_ROOT, 'daily.json')
+        # 保存到data/daily.json文件，供钉钉机器人读取
+        save_path = os.path.join(PROJECT_ROOT, 'data', 'daily.json')
         save_dir = os.path.dirname(save_path)
         if not os.path.exists(save_dir):
             os.makedirs(save_dir, exist_ok=True)

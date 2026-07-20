@@ -23,10 +23,10 @@ logger = logging.getLogger(__name__)
 # 钉钉机器人Webhook URL
 DINGTALK_WEBHOOK = "https://oapi.dingtalk.com/robot/send?access_token=0fd00d37a5cdd82dd1c851c9517c65fcb5b1f8bdab855490d74a80e83c84a6e1"
 
-# 读取daily.json文件
+# 读取data/daily.json文件
 def read_daily_json():
     try:
-        with open('daily.json', 'r', encoding='utf-8') as f:
+        with open('data/daily.json', 'r', encoding='utf-8') as f:
             data = json.load(f)
         return data
     except Exception as e:
