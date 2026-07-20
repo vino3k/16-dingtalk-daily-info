@@ -326,6 +326,13 @@ services:
 | `./files/16-dingtalk-daily-info/attachments` | `/app/attachments` | PDF附件 |
 | `./files/16-dingtalk-daily-info/data` | `/app/data` | 数据文件目录（存放daily.json等） |
 | `./logs/16-dingtalk-daily-info` | `/app/logs` | 日志目录（存放所有日志文件） |
+| `/etc/localtime` | `/etc/localtime` | 宿主机时区文件（只读） |
+| `/etc/timezone` | `/etc/timezone` | 宿主机时区配置（只读） |
+
+**时区说明**：
+- 容器默认使用UTC时区，会比东八区（CST）慢8小时
+- 通过 `TZ=Asia/Shanghai` 环境变量和挂载宿主机时区文件解决
+- 容器内时间将与宿主机时间一致
 
 #### 7. Docker常用命令
 
