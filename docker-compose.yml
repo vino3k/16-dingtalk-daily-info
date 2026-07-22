@@ -8,16 +8,14 @@ services:
     container_name: 16-dingtalk-daily-info
     networks:
       - biz-net
-    environment:
-      - TZ=Asia/Shanghai
     volumes:
       - ./files/16-dingtalk-daily-info/00_new_data:/app/00_new_data
       - ./files/16-dingtalk-daily-info/01_old_data:/app/01_old_data
       - ./files/16-dingtalk-daily-info/attachments:/app/attachments
       - ./files/16-dingtalk-daily-info/data:/app/data
+
       - ./logs/16-dingtalk-daily-info:/app/logs
-      - /etc/localtime:/etc/localtime:ro
-      - /etc/timezone:/etc/timezone:ro
+
     deploy:
       resources:
         limits:
