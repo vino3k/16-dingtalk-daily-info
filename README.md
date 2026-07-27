@@ -1,12 +1,14 @@
 # 每日资讯爬虫与钉钉推送系统
 
+**版本**: 1.0.0
+
 ## 项目简介
 
 本项目是一个自动化的资讯爬虫系统，能够定时爬取政府部门和相关网站的最新资讯，并将抓取到的内容发送到钉钉群聊，为企业服务公司提供及时的政策和行业资讯。
 
 ## 功能特性
 
-- **定时爬虫**：每天早上8点自动爬取最新资讯
+- **定时爬虫**：每天早上10点自动爬取最新资讯
 - **时间范围过滤**：只抓取指定时间范围内发布的最新内容（默认24小时）
 - **多网站多板块支持**：支持多个政府部门网站的不同板块
 - **智能过滤**：根据关键词过滤相关内容
@@ -24,10 +26,10 @@
 - 政策文件通知（https://www.cnipa.gov.cn/col/col75/index.html）
 - 局要闻（https://www.cnipa.gov.cn/col/col53/index.html）
 
-### 2. 工业和信息化部
+### 2. 工业和信息化部（MIIT）
 - 时政要闻（https://www.miit.gov.cn/xwfb/szyw/index.html）
 - 工信动态（https://www.miit.gov.cn/xwfb/gxdt/index.html）
-- 政策文件库（https://www.miit.gov.cn/search/zcwjk.html）
+- 政策文件库（https://www.miit.gov.cn/search/zcwjk.html?websiteid=110000000000000&pg=&p=&tpl=14&category=183&q=）
 - 法律法规（https://www.miit.gov.cn/zwgk/zcwj/flfg/index.html）
 
 ### 3. 广东省科技厅
@@ -60,15 +62,19 @@
 ├── daily_fetch.py             # 备用爬虫脚本
 ├── pdf_ocr_client.py          # PDF OCR处理客户端
 ├── manage.py                  # 一键管理脚本（启动/停止/查看）
-├── daily.json                 # 爬取结果存储
+├── VERSION.txt                # 版本号文件
+├── CHANGELOG.md               # 变更日志
 ├── config.json                # 服务器配置文件
 ├── requirements.txt           # Python依赖列表
 ├── Dockerfile                 # Docker镜像构建文件
 ├── docker-compose.yml         # Docker Compose配置
 ├── .dockerignore              # Docker忽略文件
 ├── ecosystem.config.js        # PM2配置文件
-├── scraper.log                # 爬虫日志
-├── send_dingtalk.log          # 钉钉发送日志
+├── data/daily.json            # 爬取结果存储
+├── logs/                      # 日志目录
+│   ├── scraper.log            # 爬虫日志
+│   ├── send_dingtalk.log      # 钉钉发送日志
+│   └── schedule_task.log      # 定时任务日志
 ├── attachments/               # 附件存储目录
 ├── 00_new_data/               # 新爬取文章（24小时内）
 ├── 01_old_data/               # 旧数据归档
@@ -87,6 +93,8 @@
 | `01_old_data/02_second_level/` | 存储"📊 二级商机"分类的过期文章 |
 | `01_old_data/03_third_level/` | 存储"🔍 三级参考"分类的过期文章 |
 | `attachments/` | 存储下载的PDF附件 |
+| `data/` | 存储爬取结果（daily.json） |
+| `logs/` | 存储日志文件 |
 
 ## 文件管理规则
 
@@ -102,6 +110,7 @@
 - beautifulsoup4
 - html2text
 - schedule（用于定时任务）
+- psutil（用于进程管理）
 
 ## 开发环境设置
 
@@ -132,7 +141,7 @@ venv\Scripts\activate
 ### 3. 安装依赖
 
 ```bash
-pip install requests beautifulsoup4 html2text schedule
+pip install requests beautifulsoup4 html2text schedule psutil
 ```
 
 ### 4. 配置项目
@@ -231,7 +240,7 @@ python3 -m venv venv
 source venv/bin/activate
 
 # 安装依赖
-pip install requests beautifulsoup4 html2text schedule
+pip install requests beautifulsoup4 html2text schedule psutil
 
 # 退出虚拟环境
 deactivate
@@ -249,8 +258,8 @@ deactivate
 # 编辑定时任务
 crontab -e
 
-# 添加以下内容（每天早上8点执行）
-0 8 * * * cd /opt/dingtalk-daily && /opt/dingtalk-daily/venv/bin/python schedule_task_simple.py >> /opt/dingtalk-daily/cron.log 2>&1
+# 添加以下内容（每天早上10点执行）
+0 10 * * * cd /opt/dingtalk-daily && /opt/dingtalk-daily/venv/bin/python schedule_task_simple.py >> /opt/dingtalk-daily/cron.log 2>&1
 ```
 
 ### 方式二：Docker部署（推荐）
@@ -259,7 +268,7 @@ crontab -e
 
 ```bash
 # 创建项目目录
-mkdir -p /data/dingtalk-daily/{00_new_data,01_old_data/01_first_level,01_old_data/02_second_level,01_old_data/03_third_level,attachments}
+mkdir -p /data/dingtalk-daily/{00_new_data,01_old_data/01_first_level,01_old_data/02_second_level,01_old_data/03_third_level,attachments,data,logs}
 cd /data/dingtalk-daily
 ```
 
@@ -283,7 +292,7 @@ docker-compose up -d
 docker-compose ps
 
 # 查看日志
-docker logs -f dingtalk-daily
+docker logs -f 16-dingtalk-daily-info
 ```
 
 #### 5. Docker Compose配置说明
@@ -296,19 +305,17 @@ networks:
     external: true
 
 services:
-  dingtalk-daily:
-    build: .
-    container_name: dingtalk-daily
+  16-dingtalk-daily-info:
+    build: ./code/16-dingtalk-daily-info
+    container_name: 16-dingtalk-daily-info
     networks:
       - biz-net
     volumes:
-      - ./00_new_data:/app/00_new_data
-      - ./01_old_data:/app/01_old_data
-      - ./attachments:/app/attachments
-      - ./daily.json:/app/daily.json
-      - ./scraper.log:/app/scraper.log
-      - ./schedule_task.log:/app/schedule_task.log
-      - ./send_dingtalk.log:/app/send_dingtalk.log
+      - ./files/16-dingtalk-daily-info/00_new_data:/app/00_new_data
+      - ./files/16-dingtalk-daily-info/01_old_data:/app/01_old_data
+      - ./files/16-dingtalk-daily-info/attachments:/app/attachments
+      - ./files/16-dingtalk-daily-info/data:/app/data
+      - ./logs/16-dingtalk-daily-info:/app/logs
     deploy:
       resources:
         limits:
@@ -317,6 +324,8 @@ services:
     restart: always
 ```
 
+**注意**：实际部署时，请根据项目实际位置调整 `build` 路径和挂载目录路径。
+
 #### 6. 挂载目录说明
 
 | 宿主机目录 | 容器内路径 | 用途 |
@@ -324,14 +333,11 @@ services:
 | `./files/16-dingtalk-daily-info/00_new_data` | `/app/00_new_data` | 新爬取文章 |
 | `./files/16-dingtalk-daily-info/01_old_data` | `/app/01_old_data` | 旧数据归档（含子目录） |
 | `./files/16-dingtalk-daily-info/attachments` | `/app/attachments` | PDF附件 |
-| `./files/16-dingtalk-daily-info/data` | `/app/data` | 数据文件目录（存放daily.json等） |
+| `./files/16-dingtalk-daily-info/data` | `/app/data` | 数据文件目录（存放daily.json） |
 | `./logs/16-dingtalk-daily-info` | `/app/logs` | 日志目录（存放所有日志文件） |
-| `/etc/localtime` | `/etc/localtime` | 宿主机时区文件（只读） |
-| `/etc/timezone` | `/etc/timezone` | 宿主机时区配置（只读） |
 
 **时区说明**：
-- 容器默认使用UTC时区，会比东八区（CST）慢8小时
-- 通过 `TZ=Asia/Shanghai` 环境变量和挂载宿主机时区文件解决
+- Dockerfile中已设置时区为东八区（Asia/Shanghai）
 - 容器内时间将与宿主机时间一致
 
 #### 7. Docker常用命令
@@ -344,10 +350,10 @@ docker-compose down
 docker-compose restart
 
 # 查看容器日志
-docker logs -f dingtalk-daily
+docker logs -f 16-dingtalk-daily-info
 
 # 进入容器
-docker exec -it dingtalk-daily bash
+docker exec -it 16-dingtalk-daily-info bash
 
 # 更新代码后重新构建
 git pull
@@ -469,7 +475,7 @@ source venv/bin/activate
 python simple_scraper.py
 
 # 查看输出，确认爬虫是否成功运行
-# 检查 daily.json 文件是否生成
+# 检查 data/daily.json 文件是否生成
 # 检查 00_new_data 目录是否有新文件
 
 # 退出虚拟环境
@@ -514,7 +520,7 @@ source venv/bin/activate && nohup python schedule_task_simple.py > schedule.log 
 # 查看日志
 tail -f schedule.log
 
-# 验证第二天早上8点是否自动执行
+# 验证当天或第二天早上10点是否自动执行
 ```
 
 ## 配置说明
@@ -565,7 +571,7 @@ tail -f schedule.log
 
 - 检查网络连接
 - 检查网站是否可访问
-- 查看错误日志（scraper.log）
+- 查看错误日志（logs/scraper.log）
 - 尝试增加重试次数
 - 检查关键词过滤是否过于严格
 - 检查时间范围设置是否合理
@@ -583,7 +589,7 @@ tail -f schedule.log
 - 检查网络连接
 - 查看钉钉机器人是否被禁用
 - 检查消息格式是否正确
-- 查看日志（send_dingtalk.log）
+- 查看日志（logs/send_dingtalk.log）
 
 ### 4. 文件移动失败
 
@@ -596,7 +602,7 @@ tail -f schedule.log
 
 - 检查crontab配置是否正确
 - 检查Python路径是否正确
-- 查看日志文件
+- 查看日志文件（logs/schedule_task.log）
 - 确保脚本有执行权限
 - 检查虚拟环境路径是否正确
 
@@ -614,6 +620,16 @@ UnicodeEncodeError: 'gbk' codec can't encode character...
 
 - 在终端执行 `chcp 65001` 设置UTF-8编码
 - 或修改日志配置指定UTF-8编码
+
+### 8. Docker挂载错误
+
+```
+IsADirectoryError: '/app/daily.json'
+```
+
+- 确保挂载的是目录而非文件
+- 确保宿主机目录已创建
+- 确保挂载路径正确（目录到目录）
 
 ## 上线准备
 

@@ -129,6 +129,61 @@ def fetch_with_requests(url):
         return None, None
 
 
+def fetch_miit_api_content(html, base_url):
+    """从工信部页面中提取API参数并调用API获取文章列表"""
+    try:
+        import re
+        import json
+        
+        # 查找包含API参数的script标签
+        script_pattern = r'<script[^>]*src="/cms_files/default/script/AuthorizedRead/unitbuild.js[^>]*queryData="([^"]+)"[^>]*></script>'
+        match = re.search(script_pattern, html)
+        
+        if match:
+            query_data_str = match.group(1)
+            logger.info('✅ 找到工信部API参数')
+            
+            try:
+                # 解析queryData（JSON格式）
+                # 页面中的JSON使用单引号，需要替换为双引号
+                query_data_str_fixed = query_data_str.replace("'", '"')
+                query_data = json.loads(query_data_str_fixed)
+                logger.info(f'API参数: {query_data}')
+                
+                # API地址
+                api_url = 'https://www.miit.gov.cn/api-gateway/jpaas-publish-server/front/page/build/unit'
+                
+                headers = {
+                    'User-Agent': random.choice(HEADERS_LIST)['User-Agent'],
+                    'Accept': 'application/json',
+                    'Referer': base_url,
+                }
+                
+                response = requests.get(api_url, params=query_data, headers=headers, timeout=30, verify=False)
+                
+                if response.status_code == 200:
+                    try:
+                        data = response.json()
+                        if 'data' in data and 'html' in data['data']:
+                            logger.info('✅ 成功获取工信部API数据')
+                            return data['data']['html']
+                        else:
+                            logger.warning('❌ API响应中没有找到html字段')
+                    except:
+                        logger.warning('❌ API响应不是JSON格式')
+                else:
+                    logger.warning(f'❌ API请求失败，状态码: {response.status_code}')
+            except json.JSONDecodeError:
+                logger.warning('❌ 解析queryData失败')
+        else:
+            logger.info('未找到工信部API参数，尝试其他方式')
+        
+        return None
+    except Exception as e:
+        logger.error(f'调用工信部API失败: {str(e)}')
+        return None
+
+
 def extract_links(html, base_url, max_links=20):
     """提取页面中的有效链接"""
     logger.info('开始提取链接')
@@ -137,7 +192,56 @@ def extract_links(html, base_url, max_links=20):
         return []
     
     links = []
-    # 使用BeautifulSoup提取链接
+    
+    # 工信部网站特殊处理：通过API获取文章列表
+    # 判断是否是工信部网站
+    if 'miit.gov.cn' in base_url:
+        logger.info('检测到工信部网站，尝试通过API获取文章列表')
+        api_html = fetch_miit_api_content(html, base_url)
+        
+        if api_html:
+            logger.info('✅ 通过API获取到文章列表')
+            soup = BeautifulSoup(api_html, 'html.parser')
+            
+            # 在API返回的HTML中查找文章列表
+            ul_list = soup.find('ul')
+            if ul_list:
+                logger.info(f'✅ 找到文章列表，有 {len(ul_list.find_all("li"))} 个文章项')
+                for li in ul_list.find_all('li'):
+                    a_tag = li.find('a', href=True)
+                    if a_tag:
+                        href = a_tag.get('href')
+                        title = a_tag.get('title', '').strip()
+                        # 如果title为空，获取链接文本（去掉<i></i>标签）
+                        if not title:
+                            title_text = a_tag.get_text(strip=True)
+                            # 去掉可能的<i>标签内容
+                            title = title_text.replace('', '').strip()
+                        
+                        # 获取日期
+                        date_tag = li.find('span', class_='fr')
+                        date_text = date_tag.get_text(strip=True) if date_tag else ''
+                        
+                        # 拼接完整URL
+                        if href.startswith(('http://', 'https://')):
+                            full_url = href
+                        else:
+                            full_url = urljoin(base_url, href)
+                        
+                        # 过滤掉无效链接
+                        if not title or len(title) < 8:
+                            continue
+                        
+                        links.append((full_url, title, date_text))
+                        logger.info(f'链接: [{date_text}] {title[:50]}... - {full_url}')
+                        if len(links) >= max_links:
+                            break
+                
+                if links:
+                    logger.info(f'从工信部API中提取到 {len(links)} 个有效链接')
+                    return links
+    
+    # 使用BeautifulSoup提取链接（通用处理）
     soup = BeautifulSoup(html, 'html.parser')
     
     # 统计所有的a标签
@@ -166,8 +270,7 @@ def extract_links(html, base_url, max_links=20):
         if href.startswith(('http://', 'https://')):
             full_url = href
         else:
-            import urllib.parse
-            full_url = urllib.parse.urljoin(base_url, href)
+            full_url = urljoin(base_url, href)
         
         # 过滤掉明显的导航链接
         if any(keyword in full_url.lower() for keyword in ['login', 'register', 'about', 'contact', 'help', 'faq']):
@@ -536,10 +639,20 @@ def main():
             logger.info(f'开始提取有效链接')
             valid_links = extract_links(html, site_url, max_links=CONFIG["MAX_LINKS_PER_SITE"])
             logger.info(f'从 {site_name} 提取到 {len(valid_links)} 个有效链接')
-            for i, (link, anchor_text) in enumerate(valid_links):
-                logger.info(f'链接 {i+1}: {anchor_text} - {link}')
             
-            for link, anchor_text in valid_links:
+            # 处理链接格式：可能是二元组(link, text)或三元组(link, title, date)
+            processed_links = []
+            for i, link_info in enumerate(valid_links):
+                if len(link_info) == 3:
+                    link, anchor_text, date_text = link_info
+                    logger.info(f'链接 {i+1}: {anchor_text[:50]}... - {link} ({date_text})')
+                    processed_links.append((link, anchor_text, date_text))
+                else:
+                    link, anchor_text = link_info
+                    logger.info(f'链接 {i+1}: {anchor_text} - {link}')
+                    processed_links.append((link, anchor_text, ''))
+            
+            for link, anchor_text, date_text in processed_links:
                 # 检查是否达到总爬取限制
                 if len(items) >= CONFIG["MAX_TOTAL_ITEMS"]:
                     logger.info(f'✅ 已达到总爬取限制（{CONFIG["MAX_TOTAL_ITEMS"]}条），停止爬取')
@@ -577,38 +690,41 @@ def main():
                     else:
                         title = anchor_text
                     
-                    # 提取发布时间
-                    date = '未标注/以页面为准'
-                    # 尝试从常见的时间标签中提取
-                    time_tags = soup.find_all(['time', 'span', 'div'], {'class': ['time', 'date', 'pubdate', '发布时间', 'release-time', 'publish-date']})
-                    for tag in time_tags:
-                        time_text = tag.get_text(strip=True)
-                        if time_text:
-                            date = time_text
-                            break
-                    # 尝试从meta标签中提取
+                    # 提取发布时间：优先使用从链接列表中提取的日期
+                    date = date_text if date_text else '未标注/以页面为准'
+                    
+                    # 如果从链接列表中没有获取到日期，尝试从详情页提取
                     if date == '未标注/以页面为准':
-                        meta_tags = soup.find_all('meta', {'name': ['date', 'pubdate'], 'property': ['article:published_time', 'og:published_time']})
-                        for tag in meta_tags:
-                            time_text = tag.get('content') or tag.get('datetime')
+                        # 尝试从常见的时间标签中提取
+                        time_tags = soup.find_all(['time', 'span', 'div'], {'class': ['time', 'date', 'pubdate', '发布时间', 'release-time', 'publish-date']})
+                        for tag in time_tags:
+                            time_text = tag.get_text(strip=True)
                             if time_text:
                                 date = time_text
                                 break
-                    # 尝试从文本中提取日期格式
-                    if date == '未标注/以页面为准':
-                        import re
-                        date_patterns = [
-                            r'\d{4}-\d{2}-\d{2}',  # YYYY-MM-DD
-                            r'\d{4}/\d{2}/\d{2}',  # YYYY/MM/DD
-                            r'\d{2}-\d{2}-\d{4}',  # DD-MM-YYYY
-                            r'\d{2}/\d{2}/\d{4}',  # DD/MM/YYYY
-                            r'\d{4}年\d{1,2}月\d{1,2}日'  # YYYY年MM月DD日
-                        ]
-                        for pattern in date_patterns:
-                            matches = re.findall(pattern, text)
-                            if matches:
-                                date = matches[0]
-                                break
+                        # 尝试从meta标签中提取
+                        if date == '未标注/以页面为准':
+                            meta_tags = soup.find_all('meta', {'name': ['date', 'pubdate'], 'property': ['article:published_time', 'og:published_time']})
+                            for tag in meta_tags:
+                                time_text = tag.get('content') or tag.get('datetime')
+                                if time_text:
+                                    date = time_text
+                                    break
+                        # 尝试从文本中提取日期格式
+                        if date == '未标注/以页面为准':
+                            import re
+                            date_patterns = [
+                                r'\d{4}-\d{2}-\d{2}',  # YYYY-MM-DD
+                                r'\d{4}/\d{2}/\d{2}',  # YYYY/MM/DD
+                                r'\d{2}-\d{2}-\d{4}',  # DD-MM-YYYY
+                                r'\d{2}/\d{2}/\d{4}',  # DD/MM/YYYY
+                                r'\d{4}年\d{1,2}月\d{1,2}日'  # YYYY年MM月DD日
+                            ]
+                            for pattern in date_patterns:
+                                matches = re.findall(pattern, text)
+                                if matches:
+                                    date = matches[0]
+                                    break
                     
                     # 检查发布时间是否在24小时内
                     is_within_24h = False
