@@ -1,6 +1,6 @@
 # 每日资讯爬虫与钉钉推送系统
 
-**版本**: 1.0.0
+**版本**: 1.0.2
 
 ## 项目简介
 
@@ -144,10 +144,63 @@ venv\Scripts\activate
 pip install requests beautifulsoup4 html2text schedule psutil
 ```
 
-### 4. 配置项目
+### 4. 配置项目（安全配置）
 
-1. 编辑 `simple_scraper.py` 文件，调整配置参数
-2. 编辑 `send_dingtalk.py` 文件，设置钉钉机器人Webhook URL
+本项目使用环境变量管理敏感配置，避免凭据泄露到代码仓库。
+
+#### 创建 .env 文件
+
+```bash
+# 复制模板文件
+cp .env.example .env
+
+# 编辑配置
+# Linux/Mac
+nano .env
+
+# Windows PowerShell
+notepad .env
+```
+
+#### 配置说明
+
+在 `.env` 文件中设置以下变量：
+
+```env
+# ========================================
+# 环境变量配置说明
+# ========================================
+
+# 【必填】钉钉机器人 Webhook URL
+# 获取方式：在钉钉群设置 → 智能群助手 → 添加自定义机器人
+# 示例：https://oapi.dingtalk.com/robot/send?access_token=xxxxxxxx
+DINGTALK_WEBHOOK=https://oapi.dingtalk.com/robot/send?access_token=YOUR_ACCESS_TOKEN_HERE
+
+# 【可选】OCR 服务地址（默认值已配置）
+PDF_SERVER_URL=http://192.168.2.51:8000
+
+# 【可选】爬虫配置
+TIME_RANGE_HOURS=24          # 时间范围（小时）
+MAX_LINKS_PER_SITE=5         # 每个网站最大链接数
+MAX_TOTAL_ITEMS=50           # 总最大条目数
+
+# 【可选】服务器配置（用于部署脚本）
+SERVER_HOST=your_server_ip
+SERVER_PORT=22
+SERVER_USER=root
+SERVER_PASSWORD=your_password
+```
+
+#### 配置安全提示
+
+1. **不要提交 .env 文件到 Git** - `.env` 已在 `.gitignore` 中
+2. **使用 .env.example 作为模板** - 它不包含真实凭据
+3. **环境变量优先级** - 系统环境变量 > `.env` 文件 > 默认值
+4. **Docker 配置** - `docker-compose.yml` 已配置 `env_file: .env`
+
+#### config.json 配置（已弃用）
+
+原有的 `config.json` 中的敏感信息已移除，请使用 `.env` 文件替代。如需配置服务器连接信息，可使用 `config.example.json` 作为模板创建新的配置文件。
 
 ### 5. 使用一键管理脚本
 

@@ -4,10 +4,29 @@
 立即发送知识产权新闻到钉钉群
 """
 
+import os
 import json
 import requests
 import time
 import logging
+
+# 加载环境变量
+def load_env():
+    """加载 .env 文件中的环境变量"""
+    env_file = '.env'
+    if os.path.exists(env_file):
+        with open(env_file, 'r', encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                # 跳过注释和空行
+                if line and not line.startswith('#') and '=' in line:
+                    key, value = line.split('=', 1)
+                    # 移除引号
+                    value = value.strip().strip('"').strip("'")
+                    os.environ.setdefault(key.strip(), value)
+
+# 加载环境变量
+load_env()
 
 # 配置日志
 logging.basicConfig(
@@ -20,8 +39,21 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# 钉钉机器人Webhook URL
-DINGTALK_WEBHOOK = "https://oapi.dingtalk.com/robot/send?access_token=0fd00d37a5cdd82dd1c851c9517c65fcb5b1f8bdab855490d74a80e83c84a6e1"
+# 从环境变量获取钉钉机器人Webhook URL
+# 优先级：环境变量 > .env 文件 > 默认值
+DINGTALK_WEBHOOK = os.environ.get(
+    'DINGTALK_WEBHOOK', 
+    'https://oapi.dingtalk.com/robot/send?access_token=CHANGE_ME'
+)
+
+def check_config():
+    """检查配置是否完整"""
+    if 'CHANGE_ME' in DINGTALK_WEBHOOK:
+        logger.error("钉钉 Webhook 未配置！")
+        logger.error("请在 .env 文件中设置 DINGTALK_WEBHOOK 环境变量")
+        logger.error("或使用环境变量: export DINGTALK_WEBHOOK='your_webhook_url'")
+        return False
+    return True
 
 # 读取data/daily.json文件
 def read_daily_json():
@@ -77,6 +109,10 @@ def send_dingtalk_message(message):
     }
     
     try:
+        # 隐藏敏感信息，只显示URL的host部分
+        webhook_display = DINGTALK_WEBHOOK.split('/robot/send')[0] + '/robot/send?...'
+        logger.info(f"正在发送消息到钉钉: {webhook_display}")
+        
         response = requests.post(
             DINGTALK_WEBHOOK,
             json=ding_message,
@@ -90,7 +126,7 @@ def send_dingtalk_message(message):
                 logger.info("钉钉消息发送成功")
                 return True
             else:
-                logger.error(f"钉钉消息发送失败: {result.get('errmsg')}")
+                logger.error(f"钉钉消息发送失败: {result.get('errmsg', '未知错误')}")
                 return False
         else:
             logger.error(f"钉钉消息发送失败，状态码: {response.status_code}")
@@ -101,6 +137,10 @@ def send_dingtalk_message(message):
 
 # 主函数
 def main():
+    logger.info("正在加载配置...")
+    if not check_config():
+        return
+    
     logger.info("正在读取知识产权新闻数据...")
     data = read_daily_json()
     

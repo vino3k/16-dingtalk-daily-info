@@ -2,6 +2,25 @@
 
 所有项目变更都将在此文件中记录。
 
+## [1.0.2] - 2026-07-29
+
+### 安全改进
+
+- 实现环境变量管理敏感配置，防止凭据泄露
+  - 创建 .env.example 作为配置模板
+  - 更新 .gitignore 排除敏感文件（.env、config.json、密钥文件等）
+  - 修改 send_dingtalk.py 从环境变量读取 DINGTALK_WEBHOOK
+  - 修改 simple_scraper.py 从环境变量读取 TIME_RANGE_HOURS、PDF_SERVER_URL 等配置
+  - 创建 config.example.json 替代原有的 config.json（含敏感信息）
+  - 更新 docker-compose.yml 添加 env_file 支持
+  - 更新 README.md 添加安全配置说明
+
+### 新增文件
+
+- .env.example - 环境变量配置模板
+- config.example.json - 服务器配置模板
+- .gitignore - 更新排除敏感文件
+
 ## [1.0.1] - 2026-07-29
 
 ### Bug修复

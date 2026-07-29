@@ -42,3 +42,16 @@ desktop.ini
 
 # 数据文件
 daily.json
+
+# 敏感配置文件
+.env
+.env.local
+config.json
+*.pem
+*.key
+id_rsa
+id_dsa
+
+# 备份文件
+*.bak
+*.backup

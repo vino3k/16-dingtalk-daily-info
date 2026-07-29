@@ -8,12 +8,16 @@ services:
     container_name: 16-dingtalk-daily-info
     networks:
       - biz-net
+    
+    # 环境变量配置
+    env_file:
+      - .env
+    
     volumes:
       - ./files/16-dingtalk-daily-info/00_new_data:/app/00_new_data
       - ./files/16-dingtalk-daily-info/01_old_data:/app/01_old_data
       - ./files/16-dingtalk-daily-info/attachments:/app/attachments
       - ./files/16-dingtalk-daily-info/data:/app/data
-
       - ./logs/16-dingtalk-daily-info:/app/logs
 
     deploy:

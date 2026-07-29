@@ -16,6 +16,24 @@ from urllib.parse import urljoin, urlparse
 import shutil
 import logging
 
+# 加载环境变量
+def load_env():
+    """加载 .env 文件中的环境变量"""
+    env_file = '.env'
+    if os.path.exists(env_file):
+        with open(env_file, 'r', encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                # 跳过注释和空行
+                if line and not line.startswith('#') and '=' in line:
+                    key, value = line.split('=', 1)
+                    # 移除引号
+                    value = value.strip().strip('"').strip("'")
+                    os.environ.setdefault(key.strip(), value)
+
+# 加载环境变量
+load_env()
+
 # 配置日志
 logging.basicConfig(
     level=logging.INFO,
@@ -35,6 +53,12 @@ def get_current_time():
 PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 
 # ===================== 配置区 =====================
+# 从环境变量读取配置，支持动态修改
+TIME_RANGE_HOURS = int(os.environ.get('TIME_RANGE_HOURS', '24'))
+MAX_LINKS_PER_SITE = int(os.environ.get('MAX_LINKS_PER_SITE', '5'))
+MAX_TOTAL_ITEMS = int(os.environ.get('MAX_TOTAL_ITEMS', '50'))
+PDF_SERVER_URL = os.environ.get('PDF_SERVER_URL', 'http://192.168.2.51:8000')
+
 CONFIG = {
     "HEADERS": [
         {
@@ -64,25 +88,25 @@ CONFIG = {
         ('广州市工业和信息化局-项目征集', 'https://gxj.gz.gov.cn/qysb/xmzj/'),
         ('黄埔兑现通-通知公告', 'https://zcdx.gdd.gov.cn/wedPc/notification'),
         ('黄埔兑现通-政策库', 'https://zcdx.gdd.gov.cn/wedPc/policy'),
-		('广州市场监督管理局-知识产权专栏-通知公告', 'https://scjgj.gz.gov.cn/ztzl/zscqzl/tzgg/'),
+        ('广州市场监督管理局-知识产权专栏-通知公告', 'https://scjgj.gz.gov.cn/ztzl/zscqzl/tzgg/'),
         ('广州市场监督管理局-知识产权专栏-知识产权信息统计', 'https://scjgj.gz.gov.cn/ztzl/zscqzl/zscqxxtj/'),
         ('广州市场监督管理局-政务动态', 'https://scjgj.gz.gov.cn/zwdt/gzdt/index.html'),
         ('广州市场监督管理局-标准化专题', 'https://scjgj.gz.gov.cn/ztzl/bzhzt/gzsdfbztg/'),
     ],
-    "TIME_RANGE_HOURS": 24,  # 爬取近24小时的内容
+    "TIME_RANGE_HOURS": TIME_RANGE_HOURS,
     "KEYWORDS": [
         '知识产权', '专利', '商标', '版权', '著作权', '侵权', '无效', '撤三', '审查', '指南',
         '官费', '费', '流程', '时限', '系统', '监管', '处罚', '资质', '案例', '裁判',
         '司法解释', '管辖', '补贴', '资助', '高新', '专精特新', 'IPO', 'PCT', '马德里'
     ],
-    "MAX_LINKS_PER_SITE": 5,
-    "MAX_TOTAL_ITEMS": 50,
+    "MAX_LINKS_PER_SITE": MAX_LINKS_PER_SITE,
+    "MAX_TOTAL_ITEMS": MAX_TOTAL_ITEMS,
     "SLEEP_BETWEEN_SITES": (5, 10),
     "SLEEP_BETWEEN_LINKS": (3, 6),
     "RETRY_TIMES": 2,
     "SUMMARY_MAX_LEN": 300,
     "ATTACHMENTS_DIR": "attachments",
-    "PDF_SERVER_URL": "http://192.168.2.51:8000"
+    "PDF_SERVER_URL": PDF_SERVER_URL
 }
 
 # 初始化全局变量
@@ -91,6 +115,10 @@ SITES = CONFIG["SITES"]
 NOW = datetime.now()
 SINCE = NOW - timedelta(hours=CONFIG["TIME_RANGE_HOURS"])
 KEYWORDS = CONFIG["KEYWORDS"]
+
+# 记录配置信息（安全输出，不包含敏感信息）
+logger.info(f"配置加载完成: TIME_RANGE_HOURS={TIME_RANGE_HOURS}, MAX_LINKS_PER_SITE={MAX_LINKS_PER_SITE}")
+logger.info(f"配置加载完成: MAX_TOTAL_ITEMS={MAX_TOTAL_ITEMS}, PDF_SERVER_URL={PDF_SERVER_URL}")
 
 
 def fetch_with_requests(url):
