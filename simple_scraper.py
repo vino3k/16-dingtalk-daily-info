@@ -507,6 +507,8 @@ def classify(item):
 
 def manage_files():
     """管理文件：检查00_new_data目录中超过24小时的文件并移动到01_old_data"""
+    import re
+    
     new_data_dir = os.path.join(PROJECT_ROOT, '00_new_data')
     old_data_dir = os.path.join(PROJECT_ROOT, '01_old_data')
     
@@ -527,15 +529,50 @@ def manage_files():
     
     # 获取当前时间
     now = datetime.now()
+    logger.info(f'文件管理开始，当前时间: {now}')
     
     # 检查00_new_data目录中的文件
-    for filename in os.listdir(new_data_dir):
+    files = os.listdir(new_data_dir)
+    logger.info(f'00_new_data目录中有 {len(files)} 个文件')
+    
+    moved_count = 0
+    skip_count = 0
+    error_count = 0
+    
+    for filename in files:
         file_path = os.path.join(new_data_dir, filename)
         if os.path.isfile(file_path):
-            # 获取文件修改时间
-            file_mtime = datetime.fromtimestamp(os.path.getmtime(file_path))
+            # 方法1：优先从文件名提取时间（格式：article_YYYYMMDDHHMMSS.json）
+            file_time = None
+            time_source = 'unknown'
+            
+            # 尝试从文件名提取时间戳
+            filename_pattern = r'article_(\d{14})\.json'
+            match = re.search(filename_pattern, filename)
+            if match:
+                try:
+                    timestamp_str = match.group(1)
+                    file_time = datetime.strptime(timestamp_str, '%Y%m%d%H%M%S')
+                    time_source = 'filename'
+                except ValueError:
+                    logger.warning(f'无法从文件名解析时间戳: {filename}')
+            
+            # 方法2：如果文件名没有时间戳，使用文件的mtime
+            if file_time is None:
+                try:
+                    file_time = datetime.fromtimestamp(os.path.getmtime(file_path))
+                    time_source = 'mtime'
+                except Exception as e:
+                    logger.error(f'无法获取文件时间 {filename}: {str(e)}')
+                    error_count += 1
+                    continue
+            
             # 计算时间差
-            time_diff = now - file_mtime
+            time_diff = now - file_time
+            time_diff_hours = time_diff.total_seconds() / 3600
+            
+            logger.info(f'文件 {filename}: 时间来源={time_source}, 文件时间={file_time}, 时间差={time_diff_hours:.2f}小时')
+            
             # 如果超过24小时，移动到01_old_data
             if time_diff.total_seconds() > 24 * 60 * 60:
                 # 尝试读取文件中的category字段
@@ -551,8 +588,18 @@ def manage_files():
                 target_dir = os.path.join(old_data_dir, level_dirs.get(category, '03_third_level'))
                 old_file_path = os.path.join(target_dir, filename)
                 
-                shutil.move(file_path, old_file_path)
-                logger.info(f'文件 {filename} 已超过24小时，已移动到 {target_dir} 目录')
+                try:
+                    shutil.move(file_path, old_file_path)
+                    logger.info(f'✓ 文件 {filename} 已移动到 {target_dir} 目录')
+                    moved_count += 1
+                except Exception as e:
+                    logger.error(f'移动文件 {filename} 失败: {str(e)}')
+                    error_count += 1
+            else:
+                logger.info(f'✗ 文件 {filename} 未超过24小时（{time_diff_hours:.2f}小时），跳过')
+                skip_count += 1
+    
+    logger.info(f'文件管理完成：移动 {moved_count} 个，跳过 {skip_count} 个，错误 {error_count} 个')
 
 
 def save_article(item):
