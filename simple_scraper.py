@@ -16,30 +16,29 @@ from urllib.parse import urljoin, urlparse
 import shutil
 import logging
 
-# 加载环境变量
-def load_env():
-    """加载 .env 文件中的环境变量"""
-    env_file = '.env'
-    if os.path.exists(env_file):
-        with open(env_file, 'r', encoding='utf-8') as f:
-            for line in f:
-                line = line.strip()
-                # 跳过注释和空行
-                if line and not line.startswith('#') and '=' in line:
-                    key, value = line.split('=', 1)
-                    # 移除引号
-                    value = value.strip().strip('"').strip("'")
-                    os.environ.setdefault(key.strip(), value)
+# 导入统一配置模块
+from config_loader import (
+    init_config, get_config, get_spider_config, get_network_config,
+    get_headers, get_all_sites, get_simple_keywords, get_paths_config,
+    get_ocr_config, CONFIG
+)
 
-# 加载环境变量
-load_env()
+# 初始化配置系统
+init_config()
+
+# 获取配置
+config = get_config()
+spider_config = get_spider_config()
+network_config = get_network_config()
+ocr_config = get_ocr_config()
+paths_config = get_paths_config()
 
 # 配置日志
 logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s',
+    level=getattr(logging, config.get('logging', {}).get('level', 'INFO')),
+    format=config.get('logging', {}).get('format', '%(asctime)s - %(levelname)s - %(message)s'),
     handlers=[
-        logging.FileHandler('logs/scraper.log'),
+        logging.FileHandler(os.path.join(paths_config['logs_dir'], 'scraper.log')),
         logging.StreamHandler()
     ]
 )
@@ -52,73 +51,35 @@ def get_current_time():
 # 获取项目根目录
 PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 
-# ===================== 配置区 =====================
-# 从环境变量读取配置，支持动态修改
-TIME_RANGE_HOURS = int(os.environ.get('TIME_RANGE_HOURS', '24'))
-MAX_LINKS_PER_SITE = int(os.environ.get('MAX_LINKS_PER_SITE', '5'))
-MAX_TOTAL_ITEMS = int(os.environ.get('MAX_TOTAL_ITEMS', '50'))
-PDF_SERVER_URL = os.environ.get('PDF_SERVER_URL', 'http://192.168.2.51:8000')
+# ===================== 从配置模块加载 =====================
+# 爬虫配置
+TIME_RANGE_HOURS = spider_config.get('time_range_hours', 24)
+MAX_LINKS_PER_SITE = spider_config.get('max_links_per_site', 5)
+MAX_TOTAL_ITEMS = spider_config.get('max_total_items', 50)
+SLEEP_BETWEEN_SITES = tuple(spider_config.get('sleep_between_sites', [5, 10]))
+SLEEP_BETWEEN_LINKS = tuple(spider_config.get('sleep_between_links', [3, 6]))
+SUMMARY_MAX_LEN = spider_config.get('summary_max_length', 300)
 
-CONFIG = {
-    "HEADERS": [
-        {
-            'User-Agent': 'Mozilla/5.0 (Windows NT10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
-            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-            'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
-            'Connection': 'close',
-            'Accept-Encoding': 'gzip, deflate',
-            'Cache-Control': 'max-age=0'
-        }
-    ],
-    "SITES": [
-        ('CNIPA-政策解读', 'https://www.cnipa.gov.cn/col/col66/index.html'),
-        ('CNIPA-政策文件公告', 'https://www.cnipa.gov.cn/col/col74/index.html'),
-        ('CNIPA-政策文件通知', 'https://www.cnipa.gov.cn/col/col75/index.html'),
-        ('CNIPA-局要闻', 'https://www.cnipa.gov.cn/col/col53/index.html'),
-        ('工信部-时政要闻', 'https://www.miit.gov.cn/xwfb/szyw/index.html'),
-        ('工信部-工信动态', 'https://www.miit.gov.cn/xwfb/gxdt/index.html'),
-        ('工信部-政策文件库', 'https://www.miit.gov.cn/search/zcwjk.html?websiteid=110000000000000&pg=&p=&tpl=14&category=183&q='),
-        ('工信部-法律法规', 'https://www.miit.gov.cn/zwgk/zcwj/flfg/index.html'),
-        ('广东省科技厅-通知公告', 'http://gdstc.gd.gov.cn/zwgk_n/tzgg/index.html'),
-        ('广东省科技厅-政务动态', 'http://gdstc.gd.gov.cn/zwgk_n/zwdt/index.html'),
-        ('广东省科技厅-科技资讯', 'http://gdstc.gd.gov.cn/kjzx_n/gdkj_n/index.html'),
-        ('广东省科技厅-媒体聚焦', 'http://gdstc.gd.gov.cn/kjzx_n/mtjj/index.html'),
-        ('广州市工业和信息化局-通知公告', 'https://gxj.gz.gov.cn/yw/tzgg/'),
-        ('广州市工业和信息化局-政策文件', 'https://gxj.gz.gov.cn/yw/zchb/'),
-        ('广州市工业和信息化局-项目征集', 'https://gxj.gz.gov.cn/qysb/xmzj/'),
-        ('黄埔兑现通-通知公告', 'https://zcdx.gdd.gov.cn/wedPc/notification'),
-        ('黄埔兑现通-政策库', 'https://zcdx.gdd.gov.cn/wedPc/policy'),
-        ('广州市场监督管理局-知识产权专栏-通知公告', 'https://scjgj.gz.gov.cn/ztzl/zscqzl/tzgg/'),
-        ('广州市场监督管理局-知识产权专栏-知识产权信息统计', 'https://scjgj.gz.gov.cn/ztzl/zscqzl/zscqxxtj/'),
-        ('广州市场监督管理局-政务动态', 'https://scjgj.gz.gov.cn/zwdt/gzdt/index.html'),
-        ('广州市场监督管理局-标准化专题', 'https://scjgj.gz.gov.cn/ztzl/bzhzt/gzsdfbztg/'),
-    ],
-    "TIME_RANGE_HOURS": TIME_RANGE_HOURS,
-    "KEYWORDS": [
-        '知识产权', '专利', '商标', '版权', '著作权', '侵权', '无效', '撤三', '审查', '指南',
-        '官费', '费', '流程', '时限', '系统', '监管', '处罚', '资质', '案例', '裁判',
-        '司法解释', '管辖', '补贴', '资助', '高新', '专精特新', 'IPO', 'PCT', '马德里'
-    ],
-    "MAX_LINKS_PER_SITE": MAX_LINKS_PER_SITE,
-    "MAX_TOTAL_ITEMS": MAX_TOTAL_ITEMS,
-    "SLEEP_BETWEEN_SITES": (5, 10),
-    "SLEEP_BETWEEN_LINKS": (3, 6),
-    "RETRY_TIMES": 2,
-    "SUMMARY_MAX_LEN": 300,
-    "ATTACHMENTS_DIR": "attachments",
-    "PDF_SERVER_URL": PDF_SERVER_URL
-}
+# 网络配置
+RETRY_TIMES = network_config.get('retry', 2)
+REQUEST_TIMEOUT = network_config.get('timeout', {}).get('request', 30)
+
+# OCR配置
+PDF_SERVER_URL = ocr_config.get('server_url', 'http://127.0.0.1:8000')
+
+# 路径配置
+ATTACHMENTS_DIR = paths_config.get('attachments_dir', 'attachments')
 
 # 初始化全局变量
-HEADERS_LIST = CONFIG["HEADERS"]
-SITES = CONFIG["SITES"]
+HEADERS_LIST = get_headers()
+SITES = get_all_sites()
 NOW = datetime.now()
-SINCE = NOW - timedelta(hours=CONFIG["TIME_RANGE_HOURS"])
-KEYWORDS = CONFIG["KEYWORDS"]
+SINCE = NOW - timedelta(hours=TIME_RANGE_HOURS)
+KEYWORDS = get_simple_keywords()
 
 # 记录配置信息（安全输出，不包含敏感信息）
 logger.info(f"配置加载完成: TIME_RANGE_HOURS={TIME_RANGE_HOURS}, MAX_LINKS_PER_SITE={MAX_LINKS_PER_SITE}")
-logger.info(f"配置加载完成: MAX_TOTAL_ITEMS={MAX_TOTAL_ITEMS}, PDF_SERVER_URL={PDF_SERVER_URL}")
+logger.info(f"配置加载完成: MAX_TOTAL_ITEMS={MAX_TOTAL_ITEMS}, RETRY_TIMES={RETRY_TIMES}")
 
 
 def fetch_with_requests(url):
@@ -131,7 +92,7 @@ def fetch_with_requests(url):
         logger.info(f'🔗 正在请求: {url[:100]}...')
         
         # 增加重试机制
-        for attempt in range(CONFIG["RETRY_TIMES"] + 1):
+        for attempt in range(RETRY_TIMES + 1):
             try:
                 response = requests.get(url, headers=headers, timeout=30, verify=False, allow_redirects=True)
                 
@@ -143,10 +104,10 @@ def fetch_with_requests(url):
                     logger.error(f'❌ 请求失败，状态码: {response.status_code}')
                     return response.status_code, None
                 else:
-                    logger.warning(f'⚠️ 请求失败，状态码: {response.status_code}，正在重试... ({attempt+1}/{CONFIG["RETRY_TIMES"]+1})')
+                    logger.warning(f'⚠️ 请求失败，状态码: {response.status_code}，正在重试... ({attempt+1}/{RETRY_TIMES+1})')
                     time.sleep(random.uniform(2, 4))
             except Exception as e:
-                logger.warning(f'⚠️ 抓取失败: {str(e)}，正在重试... ({attempt+1}/{CONFIG["RETRY_TIMES"]+1})')
+                logger.warning(f'⚠️ 抓取失败: {str(e)}，正在重试... ({attempt+1}/{RETRY_TIMES+1})')
                 time.sleep(random.uniform(2, 4))
         
         # 所有重试都失败
@@ -692,12 +653,12 @@ def main():
         logger.info(f'开始爬取第 {i+1}/{len(SITES)} 个站点: {site_name}')
         
         # 检查是否达到总爬取限制
-        if len(items) >= CONFIG["MAX_TOTAL_ITEMS"]:
-            logger.info(f'✅ 已达到总爬取限制（{CONFIG["MAX_TOTAL_ITEMS"]}条），停止爬取')
+        if len(items) >= MAX_TOTAL_ITEMS:
+            logger.info(f'✅ 已达到总爬取限制（{MAX_TOTAL_ITEMS}条），停止爬取')
             break
         
         # 站点间随机休眠
-        sleep_time = random.uniform(*CONFIG["SLEEP_BETWEEN_SITES"])
+        sleep_time = random.uniform(*SLEEP_BETWEEN_SITES)
         logger.info(f'站点间休眠 {sleep_time:.2f} 秒')
         time.sleep(sleep_time)
         
@@ -712,7 +673,7 @@ def main():
             
             # 提取站点下的有效链接
             logger.info(f'开始提取有效链接')
-            valid_links = extract_links(html, site_url, max_links=CONFIG["MAX_LINKS_PER_SITE"])
+            valid_links = extract_links(html, site_url, max_links=MAX_LINKS_PER_SITE)
             logger.info(f'从 {site_name} 提取到 {len(valid_links)} 个有效链接')
             
             # 处理链接格式：可能是二元组(link, text)或三元组(link, title, date)
@@ -729,8 +690,8 @@ def main():
             
             for link, anchor_text, date_text in processed_links:
                 # 检查是否达到总爬取限制
-                if len(items) >= CONFIG["MAX_TOTAL_ITEMS"]:
-                    logger.info(f'✅ 已达到总爬取限制（{CONFIG["MAX_TOTAL_ITEMS"]}条），停止爬取')
+                if len(items) >= MAX_TOTAL_ITEMS:
+                    logger.info(f'✅ 已达到总爬取限制（{MAX_TOTAL_ITEMS}条），停止爬取')
                     break
                 
                 if link in seen_links:
@@ -739,7 +700,7 @@ def main():
                 seen_links.add(link)
                 
                 # 链接间随机休眠
-                time.sleep(random.uniform(*CONFIG["SLEEP_BETWEEN_LINKS"]))
+                time.sleep(random.uniform(*SLEEP_BETWEEN_LINKS))
                 
                 try:
                     # 请求链接详情页
@@ -866,7 +827,7 @@ def main():
                     if is_within_24h:
                         try:
                             # 确保attachments目录存在
-                            attachments_dir = CONFIG["ATTACHMENTS_DIR"]
+                            attachments_dir = ATTACHMENTS_DIR
                             if not os.path.exists(attachments_dir):
                                 os.makedirs(attachments_dir, exist_ok=True)
                             
@@ -877,7 +838,7 @@ def main():
                             for pdf_path in attachments:
                                 try:
                                     # 调用OCR服务处理PDF
-                                    pdf_content = ocr_pdf(pdf_path, CONFIG["PDF_SERVER_URL"])
+                                    pdf_content = ocr_pdf(pdf_path, PDF_SERVER_URL)
                                     if pdf_content:
                                         pdf_texts.append(pdf_content)
                                         # 将PDF内容添加到正文中
@@ -902,7 +863,7 @@ def main():
                     #     continue
                     
                     # 生成摘要和分类
-                    summary = summarize(text, max_len=CONFIG["SUMMARY_MAX_LEN"])
+                    summary = summarize(text, max_len=SUMMARY_MAX_LEN)
                     # 如果有PDF内容，在摘要中添加标识
                     if pdf_texts:
                         summary += "\n\n【包含PDF附件内容】"
@@ -935,7 +896,7 @@ def main():
                         items.append(item_data)
                         
                         # 打印当前爬取进度
-                        logger.info(f'已爬取 {len(items)}/{CONFIG["MAX_TOTAL_ITEMS"]} 条 - {site_name}: {title[:50]}...')
+                        logger.info(f'已爬取 {len(items)}/{MAX_TOTAL_ITEMS} 条 - {site_name}: {title[:50]}...')
                     else:
                         failures.append((site_name, link, f'发布时间超过24小时，跳过'))
                     

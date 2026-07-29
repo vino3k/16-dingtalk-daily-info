@@ -10,30 +10,25 @@ import requests
 import time
 import logging
 
-# 加载环境变量
-def load_env():
-    """加载 .env 文件中的环境变量"""
-    env_file = '.env'
-    if os.path.exists(env_file):
-        with open(env_file, 'r', encoding='utf-8') as f:
-            for line in f:
-                line = line.strip()
-                # 跳过注释和空行
-                if line and not line.startswith('#') and '=' in line:
-                    key, value = line.split('=', 1)
-                    # 移除引号
-                    value = value.strip().strip('"').strip("'")
-                    os.environ.setdefault(key.strip(), value)
+# 导入统一配置模块
+from config_loader import (
+    init_config, get_config, get_paths_config, get_nested,
+    get_env
+)
 
-# 加载环境变量
-load_env()
+# 初始化配置系统
+init_config()
+
+# 获取配置
+config = get_config()
+paths_config = get_paths_config()
 
 # 配置日志
 logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s',
+    level=getattr(logging, config.get('logging', {}).get('level', 'INFO')),
+    format=config.get('logging', {}).get('format', '%(asctime)s - %(levelname)s - %(message)s'),
     handlers=[
-        logging.FileHandler('logs/send_dingtalk.log'),
+        logging.FileHandler(os.path.join(paths_config['logs_dir'], 'send_dingtalk.log')),
         logging.StreamHandler()
     ]
 )
@@ -41,10 +36,16 @@ logger = logging.getLogger(__name__)
 
 # 从环境变量获取钉钉机器人Webhook URL
 # 优先级：环境变量 > .env 文件 > 默认值
-DINGTALK_WEBHOOK = os.environ.get(
+DINGTALK_WEBHOOK = get_env(
     'DINGTALK_WEBHOOK', 
     'https://oapi.dingtalk.com/robot/send?access_token=CHANGE_ME'
 )
+
+# 获取请求超时配置
+REQUEST_TIMEOUT = get_nested('network', 'timeout', 'dingtalk', default=300)
+
+# 获取数据文件路径
+DATA_FILE_PATH = os.path.join(paths_config['data_dir'], 'daily.json')
 
 def check_config():
     """检查配置是否完整"""
@@ -55,10 +56,10 @@ def check_config():
         return False
     return True
 
-# 读取data/daily.json文件
+# 读取 daily.json 文件
 def read_daily_json():
     try:
-        with open('data/daily.json', 'r', encoding='utf-8') as f:
+        with open(DATA_FILE_PATH, 'r', encoding='utf-8') as f:
             data = json.load(f)
         return data
     except Exception as e:
@@ -117,7 +118,7 @@ def send_dingtalk_message(message):
             DINGTALK_WEBHOOK,
             json=ding_message,
             headers={"Content-Type": "application/json"},
-            timeout=10
+            timeout=REQUEST_TIMEOUT
         )
         
         if response.status_code == 200:

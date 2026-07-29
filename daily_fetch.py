@@ -18,6 +18,12 @@ import urllib3
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 warnings.filterwarnings('ignore', module='requests')
 
+# 导入统一配置模块
+from config_loader import init_config, get_ocr_config, get_network_config, get_spider_config, get_headers, get_all_sites
+
+# 初始化配置
+init_config()
+
 # ===================== 配置区 =====================
 CONFIG = {
     "HEADERS": [
@@ -456,12 +462,18 @@ def ocr_pdf(pdf_path):
             "useTextlineOrientation": False
         }
         
+        # 从配置获取 OCR 服务地址和超时时间
+        ocr_config = get_ocr_config()
+        ocr_server_url = ocr_config.get('server_url', 'http://127.0.0.1:8000')
+        ocr_path = ocr_config.get('ocr_path', '/ocr')
+        timeout = ocr_config.get('timeout', 300)
+        
         # 发送请求
-        url = "http://192.168.2.51:8000/ocr"
+        url = f"{ocr_server_url}{ocr_path}"
         response = requests.post(
             url, 
             json=data, 
-            timeout=300,
+            timeout=timeout,
             headers={"Content-Type": "application/json"}
         )
         

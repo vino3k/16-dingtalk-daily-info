@@ -1,13 +1,200 @@
 {
-  "server": {
-    "host": "your_server_ip",
-    "port": 22,
-    "username": "your_username",
-    "key_file": "",
-    "password": "your_password_here"
+  "app": {
+    "name": "16-dingtalk-daily-info",
+    "version": "1.0.3",
+    "description": "知识产权每日资讯爬虫与钉钉推送系统"
+  },
+  "network": {
+    "verify_ssl": false,
+    "timeout": {
+      "request": 30,
+      "ocr": 300,
+      "crawler": 3600,
+      "dingtalk": 300,
+      "simple_dingtalk": 10
+    },
+    "retry": 2,
+    "use_proxy": false,
+    "proxies": []
+  },
+  "spider": {
+    "time_range_hours": 24,
+    "max_links_per_site": 5,
+    "max_total_items": 50,
+    "sleep_between_sites": [5, 10],
+    "sleep_between_links": [3, 6],
+    "summary_max_length": 300,
+    "date_patterns": [
+      "(20\\d{2})[\\.-/](\\d{1,2})[\\.-/](\\d{1,2})",
+      "(20\\d{2})年(\\d{1,2})月(\\d{1,2})日",
+      "(20\\d{2})-(\\d{2})-(\\d{2})"
+    ],
+    "block_paths": ["index", "col/", "专题", "导航", "首页", "资源", "about", "reference", "login", "signup", "register", "search", "tag", "category", "video", "download", "#"],
+    "allowed_domains": [
+      "www.cnipa.gov.cn", "sbj.cnipa.gov.cn", "www.ccopyright.com.cn",
+      "ipc.court.gov.cn", "www.wipo.int", "www.upov.int", "www.zhichanli.com",
+      "www.iprdaily.cn", "www.iprchn.com", "www.shanghai.gov.cn",
+      "www.samr.gov.cn", "www.cnpat.com.cn", "www.uspto.gov",
+      "www.shzcfy.gov.cn", "cnips.org"
+    ]
+  },
+  "headers": {
+    "default": {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+      "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+      "Connection": "close",
+      "Accept-Encoding": "gzip, deflate",
+      "Cache-Control": "max-age=0"
+    },
+    "alternatives": [
+      {
+        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_4) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+        "Connection": "close",
+        "Accept-Encoding": "gzip, deflate",
+        "Cache-Control": "max-age=0"
+      },
+      {
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+        "Connection": "close",
+        "Accept-Encoding": "gzip, deflate",
+        "Cache-Control": "max-age=0"
+      }
+    ]
+  },
+  "sites": {
+    "cnipa": {
+      "name": "国家知识产权局",
+      "categories": [
+        {"name": "政策解读", "url": "https://www.cnipa.gov.cn/col/col66/index.html"},
+        {"name": "政策文件公告", "url": "https://www.cnipa.gov.cn/col/col74/index.html"},
+        {"name": "政策文件通知", "url": "https://www.cnipa.gov.cn/col/col75/index.html"},
+        {"name": "局要闻", "url": "https://www.cnipa.gov.cn/col/col53/index.html"}
+      ]
+    },
+    "miit": {
+      "name": "工业和信息化部",
+      "categories": [
+        {"name": "时政要闻", "url": "https://www.miit.gov.cn/xwfb/szyw/index.html"},
+        {"name": "工信动态", "url": "https://www.miit.gov.cn/xwfb/gxdt/index.html"},
+        {"name": "政策文件库", "url": "https://www.miit.gov.cn/search/zcwwk.html?websiteid=110000000000000&pg=&p=&tpl=14&category=183&q="},
+        {"name": "法律法规", "url": "https://www.miit.gov.cn/zwgk/zcwj/flfg/index.html"}
+      ]
+    },
+    "gdstc": {
+      "name": "广东省科技厅",
+      "categories": [
+        {"name": "通知公告", "url": "http://gdstc.gd.gov.cn/zwgk_n/tzgg/index.html"},
+        {"name": "政务动态", "url": "http://gdstc.gd.gov.cn/zwgk_n/zwdt/index.html"},
+        {"name": "科技资讯", "url": "http://gdstc.gd.gov.cn/kjzx_n/gdkj_n/index.html"},
+        {"name": "媒体聚焦", "url": "http://gdstc.gd.gov.cn/kjzx_n/mtjj/index.html"}
+      ]
+    },
+    "gxj_gz": {
+      "name": "广州市工业和信息化局",
+      "categories": [
+        {"name": "通知公告", "url": "https://gxj.gz.gov.cn/yw/tzgg/"},
+        {"name": "政策文件", "url": "https://gxj.gz.gov.cn/yw/zchb/"},
+        {"name": "项目征集", "url": "https://gxj.gz.gov.cn/qysb/xmzj/"}
+      ]
+    },
+    "zcdx": {
+      "name": "黄埔兑现通",
+      "categories": [
+        {"name": "通知公告", "url": "https://zcdx.gdd.gov.cn/wedPc/notification"},
+        {"name": "政策库", "url": "https://zcdx.gdd.gov.cn/wedPc/policy"}
+      ]
+    },
+    "scjgj_gz": {
+      "name": "广州市场监督管理局",
+      "categories": [
+        {"name": "知识产权专栏-通知公告", "url": "https://scjgj.gz.gov.cn/ztzl/zscqzl/tzgg/"},
+        {"name": "知识产权专栏-信息统计", "url": "https://scjgj.gz.gov.cn/ztzl/zscqzl/zscqxxtj/"},
+        {"name": "政务动态", "url": "https://scjgj.gz.gov.cn/zwdt/gzdt/index.html"},
+        {"name": "标准化专题", "url": "https://scjgj.gz.gov.cn/ztzl/bzhzt/gzsdfbztg/"}
+      ]
+    }
+  },
+  "keywords": {
+    "simple": [
+      "知识产权", "专利", "商标", "版权", "著作权", "侵权", "无效", "撤三", "审查", "指南",
+      "官费", "费", "流程", "时限", "系统", "监管", "处罚", "资质", "案例", "裁判",
+      "司法解释", "管辖", "补贴", "资助", "高新", "专精特新", "IPO", "PCT", "马德里"
+    ],
+    "full": [
+      "知识产权", "专利", "商标", "版权", "著作权", "侵权", "无效", "撤三", "审查", "指南",
+      "官费", "费", "流程", "时限", "系统", "监管", "处罚", "资质", "案例", "裁判",
+      "司法解释", "管辖", "补贴", "资助", "高新", "专精特新", "IPO", "PCT", "马德里",
+      "知识产权保护", "知识产权诉讼", "知识产权战略", "知识产权管理", "知识产权运营",
+      "知识产权交易", "知识产权评估", "知识产权融资", "知识产权质押", "知识产权保险",
+      "知识产权培训", "知识产权服务", "知识产权代理", "知识产权咨询", "知识产权分析",
+      "专利申请", "专利转化", "专利布局", "专利无效", "专利诉讼",
+      "商标注册", "商标异议", "商标无效", "商标诉讼", "商标许可",
+      "版权登记", "版权保护", "软件著作权", "作品登记", "版权诉讼",
+      "商业秘密", "技术秘密", "保密协议", "竞业限制", "不正当竞争",
+      "知识产权法规", "知识产权政策", "知识产权执法", "知识产权案例", "知识产权国际",
+      "AI知识产权", "大数据知识产权", "区块链知识产权", "互联网知识产权", "新能源知识产权"
+    ]
+  },
+  "categories": {
+    "levels": {
+      "level_1": {"name": "🔥 一级重磅", "score": 3},
+      "level_2": {"name": "📊 二级商机", "score": 2},
+      "level_3": {"name": "🔍 三级参考", "score": 1}
+    },
+    "keywords": {
+      "政策法规": ["审查标准", "审查指南", "官费", "收费", "流程", "时限", "系统变更", "司法解释", "监管", "处罚", "资质"],
+      "国际动态": ["PCT", "马德里", "跨境", "国际", "美国", "欧洲", "WIPO"],
+      "商业秘密": ["商业秘密", "技术秘密", "保密协议", "竞业限制", "不正当竞争"],
+      "专利保护": ["专利", "专利申请", "专利转化", "专利布局", "专利无效", "专利诉讼"],
+      "商标保护": ["商标", "商标注册", "商标异议", "商标无效", "商标诉讼", "商标许可"],
+      "版权保护": ["版权", "著作权", "软件著作权", "作品登记", "版权诉讼"],
+      "知识产权运营": ["知识产权运营", "知识产权交易", "知识产权评估", "知识产权融资", "知识产权质押", "知识产权保险"],
+      "AI与知识产权": ["AI", "人工智能", "大数据", "区块链", "互联网"]
+    }
+  },
+  "ocr": {
+    "server_url": "http://127.0.0.1:8000",
+    "timeout": 300,
+    "health_check_path": "/health",
+    "ocr_path": "/ocr"
   },
   "paths": {
-    "remote_project_path": "/path/to/remote/project",
-    "remote_script_path": "/path/to/remote/script"
+    "data_dir": "data",
+    "new_data_dir": "00_new_data",
+    "old_data_dir": "01_old_data",
+    "old_data_subdirs": {
+      "level_1": "01_first_level",
+      "level_2": "02_second_level",
+      "level_3": "03_third_level"
+    },
+    "attachments_dir": "attachments",
+    "logs_dir": "logs",
+    "main_data_file": "data/daily.json",
+    "old_remote_path": ""
+  },
+  "schedule": {
+    "execution_hour": 10,
+    "execution_minute": 0,
+    "check_interval_seconds": 600,
+    "max_retries_per_day": 3,
+    "retry_interval_seconds": 1800
+  },
+  "file_management": {
+    "archive_after_hours": 24,
+    "filename_pattern": "article_\\d{14}\\.json"
+  },
+  "logging": {
+    "level": "INFO",
+    "format": "%(asctime)s - %(levelname)s - %(message)s",
+    "files": {
+      "scraper": "logs/scraper.log",
+      "dingtalk": "logs/send_dingtalk.log",
+      "schedule": "logs/schedule_task.log"
+    }
   }
 }

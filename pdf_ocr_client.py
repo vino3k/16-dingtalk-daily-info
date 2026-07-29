@@ -13,23 +13,36 @@ import shutil
 import requests
 from typing import Optional, Dict, Any
 
+# 导入配置模块
+from config_loader import init_config, get_ocr_config, get_network_config
+
+# 初始化配置
+init_config()
+
 class PaddleOCRClient:
     """
     PaddleOCR客户端类
     用于与远程PaddleOCR服务进行交互
     """
     
-    def __init__(self, server_url: str = "http://192.168.2.51:8000"):
+    def __init__(self, server_url: str = None):
         """
         初始化客户端
         
         Args:
-            server_url: 服务器地址，默认是http://192.168.2.51:8000
+            server_url: 服务器地址，默认从配置文件读取
         """
+        # 从配置文件获取默认值
+        if server_url is None:
+            ocr_config = get_ocr_config()
+            server_url = ocr_config.get('server_url', 'http://127.0.0.1:8000')
+        
         self.server_url = server_url.rstrip('/')
         self.session = requests.Session()
-        # 设置超时时间为300秒（5分钟），以处理大文件
-        self.timeout = 300
+        
+        # 从配置文件获取超时设置
+        ocr_config = get_ocr_config()
+        self.timeout = ocr_config.get('timeout', 300)
     
     def health_check(self) -> Dict[str, Any]:
         """
@@ -222,7 +235,7 @@ class PDFProcessor:
                  new_data_dir: str = "00_new_data",
                  old_data_dir: str = "01_old_data",
                  output_dir: str = "02_pdf_to_txt",
-                 server_url: str = "http://192.168.2.51:8000"):
+                 server_url: str = None):
         """
         初始化PDF处理器
         
@@ -230,7 +243,7 @@ class PDFProcessor:
             new_data_dir: 新PDF文件目录
             old_data_dir: 处理完成的PDF文件目录
             output_dir: OCR结果输出目录
-            server_url: PaddleOCR服务器地址
+            server_url: PaddleOCR服务器地址，默认从配置文件读取
         """
         self.new_data_dir = new_data_dir
         self.old_data_dir = old_data_dir
@@ -400,12 +413,11 @@ def main():
     print("PDF识别客户端")
     print("=" * 60)
     
-    # 初始化PDF处理器
+    # 初始化PDF处理器（默认从配置文件读取server_url）
     processor = PDFProcessor(
         new_data_dir="00_new_data",
         old_data_dir="01_old_data",
-        output_dir="02_pdf_to_txt",
-        server_url="http://192.168.2.51:8000"
+        output_dir="02_pdf_to_txt"
     )
     
     # 检查服务器健康状态
@@ -414,8 +426,10 @@ def main():
     health_ok = processor.check_server_health()
     
     if not health_ok:
+        ocr_config = get_ocr_config()
+        server_url = ocr_config.get('server_url', '未知')
         print("警告：服务器状态异常，继续处理可能会失败")
-        print("错误原因：OCR服务器（192.168.2.51:8000）无法连接")
+        print(f"错误原因：OCR服务器（{server_url}）无法连接")
         print("请检查：")
         print("1. OCR服务器是否正在运行")
         print("2. 网络连接是否正常")
