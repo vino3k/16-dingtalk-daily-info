@@ -361,10 +361,30 @@ def init_config() -> Dict[str, Any]:
     return config
 
 
-# 自动初始化（导入时执行）
-if __name__ != '__main__':
-    # 设置基础日志
-    logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+# 注意：不在此处配置日志，由调用方（simple_scraper.py 等）通过 logging.basicConfig(force=True) 配置
+# 这样可以确保日志同时输出到控制台和文件
+
+# 暴露一个配置日志的函数供调用方使用
+def setup_logging(log_file: str = None, level: str = 'INFO', format_str: str = '%(asctime)s - %(levelname)s - %(message)s'):
+    """
+    配置日志系统
+    
+    Args:
+        log_file: 日志文件路径，如果为 None 则只输出到控制台
+        level: 日志级别
+        format_str: 日志格式
+    """
+    handlers = [logging.StreamHandler()]
+    if log_file:
+        os.makedirs(os.path.dirname(log_file), exist_ok=True)
+        handlers.append(logging.FileHandler(log_file, mode='a', encoding='utf-8'))
+    
+    logging.basicConfig(
+        level=getattr(logging, level),
+        format=format_str,
+        handlers=handlers,
+        force=True  # 强制重新配置，覆盖之前的配置
+    )
 
 
 if __name__ == '__main__':

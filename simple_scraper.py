@@ -20,7 +20,7 @@ import logging
 from config_loader import (
     init_config, get_config, get_spider_config, get_network_config,
     get_headers, get_all_sites, get_simple_keywords, get_paths_config,
-    get_ocr_config, CONFIG
+    get_ocr_config, CONFIG, setup_logging
 )
 
 # 初始化配置系统
@@ -33,14 +33,12 @@ network_config = get_network_config()
 ocr_config = get_ocr_config()
 paths_config = get_paths_config()
 
-# 配置日志
-logging.basicConfig(
-    level=getattr(logging, config.get('logging', {}).get('level', 'INFO')),
-    format=config.get('logging', {}).get('format', '%(asctime)s - %(levelname)s - %(message)s'),
-    handlers=[
-        logging.FileHandler(os.path.join(paths_config['logs_dir'], 'scraper.log')),
-        logging.StreamHandler()
-    ]
+# 配置日志（使用 setup_logging 函数确保日志同时输出到控制台和文件）
+logging_config = config.get('logging', {})
+setup_logging(
+    log_file=os.path.join(paths_config['logs_dir'], 'scraper.log'),
+    level=logging_config.get('level', 'INFO'),
+    format_str=logging_config.get('format', '%(asctime)s - %(levelname)s - %(message)s')
 )
 logger = logging.getLogger(__name__)
 

@@ -2,6 +2,50 @@
 
 所有项目变更都将在此文件中记录。
 
+## [1.0.6] - 2026-07-31
+
+### Bug 修复
+
+- 修复旧文件无法从 00_new_data 迁移到 01_old_data 的问题
+  - 新增独立的文件清理脚本 cleanup_files.py，支持独立运行
+  - 改进调度器的文件清理机制：每 6 小时自动执行一次
+  - 改进调度器的执行条件：放宽到 10 分钟窗口，避免漏执行
+  - 改进日志记录：将子进程输出从 DEBUG 改为 INFO 级别
+  - 启动时立即执行一次文件清理，清理历史遗留文件
+
+### 新增功能
+
+- 新增 cleanup_files.py 独立脚本
+  - 支持独立运行：python cleanup_files.py
+  - 详细的执行日志：记录每个文件的清理情况
+  - 智能的时间获取：优先从文件名提取，其次从 mtime
+  - 安全的移动机制：处理目标文件已存在的情况，自动重命名
+
+### 代码优化
+
+- 重构 schedule_task_simple.py
+  - 提取 run_subprocess() 函数，统一子进程调用逻辑
+  - 增加 run_file_cleanup() 函数，支持独立执行文件清理
+  - 改进健康检查，显示最近的执行状态
+  - 增加对 KeyBoardInterrupt 的处理，支持优雅退出
+
+## [1.0.5] - 2026-07-31
+
+### Bug 修复
+
+- 修复日志文件无法写入的问题
+  - 问题原因：config_loader.py 中的 logging.basicConfig() 在模块导入时被调用，导致后续模块的日志配置被忽略
+  - 解决方案：移除 config_loader.py 中的自动日志配置，新增 setup_logging() 函数供调用方使用
+  - setup_logging() 函数支持 force=True 参数，确保日志同时输出到控制台和文件
+  - 修复 simple_scraper.py、schedule_task_simple.py、send_dingtalk.py 的日志配置
+
+### 代码优化
+
+- config_loader.py 新增 setup_logging() 函数
+  - 支持指定日志文件路径、日志级别、日志格式
+  - 自动创建日志目录
+  - 使用 UTF-8 编码写入日志文件
+
 ## [1.0.4] - 2026-07-29
 
 ### 安全改进
