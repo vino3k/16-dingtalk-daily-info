@@ -27,12 +27,16 @@ config = get_config()
 schedule_config = get_schedule_config()
 paths_config = get_paths_config()
 
-# 配置日志（使用 setup_logging 函数确保日志同时输出到控制台和文件）
+# 配置日志（使用 setup_logging 函数，支持按日自动分割）
 logging_config = config.get('logging', {})
+rotation_config = logging_config.get('rotation', {})
 setup_logging(
     log_file=os.path.join(paths_config['logs_dir'], 'schedule_task.log'),
     level=logging_config.get('level', 'INFO'),
-    format_str=logging_config.get('format', '%(asctime)s - %(levelname)s - %(message)s')
+    format_str=logging_config.get('format', '%(asctime)s - %(levelname)s - %(message)s'),
+    when=rotation_config.get('when', 'midnight'),
+    interval=rotation_config.get('interval', 1),
+    backup_count=rotation_config.get('backup_count', 30)
 )
 logger = logging.getLogger(__name__)
 

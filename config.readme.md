@@ -331,12 +331,19 @@
 ```json
 {
   "logging": {
-    "level": "INFO",                             // 日志级别
+    "level": "INFO",                              // 日志级别
     "format": "%(asctime)s - %(levelname)s - %(message)s",  // 日志格式
-    "files": {                                   // 日志文件路径
+    "rotation": {                                 // 日志轮转配置（v1.1.0 新增）
+      "enabled": true,                            // 是否启用日志轮转
+      "when": "midnight",                         // 轮转时间单位
+      "interval": 1,                              // 轮转间隔
+      "backup_count": 30                          // 保留的历史日志数量
+    },
+    "files": {                                    // 日志文件路径
       "scraper": "logs/scraper.log",
       "dingtalk": "logs/send_dingtalk.log",
-      "schedule": "logs/schedule_task.log"
+      "schedule": "logs/schedule_task.log",
+      "file_cleanup": "logs/file_cleanup.log"     // v1.1.0 新增
     }
   }
 }
@@ -344,11 +351,34 @@
 
 | 参数 | 类型 | 必填 | 默认值 | 说明 |
 |------|------|------|--------|------|
-| level | string | 是 | "INFO" | 日志级别：DEBUG/INFO/WARNING/ERROR |
+| level | string | 是 | "INFO" | 日志级别：DEBUG/INFO/WARNING/ERROR/CRITICAL |
 | format | string | 是 | - | Python logging格式字符串 |
+| rotation.enabled | boolean | 否 | true | 是否启用日志按时间自动轮转 |
+| rotation.when | string | 否 | "midnight" | 轮转时间单位：S(秒)/M(分)/H(小时)/D(天)/midnight(午夜)/w0-w6(星期几) |
+| rotation.interval | integer | 否 | 1 | 轮转间隔，配合when使用 |
+| rotation.backup_count | integer | 否 | 30 | 保留的历史日志文件数量，超过会自动删除旧日志 |
 | files.scraper | string | 是 | "logs/scraper.log" | 爬虫日志路径 |
 | files.dingtalk | string | 是 | "logs/send_dingtalk.log" | 钉钉发送日志路径 |
 | files.schedule | string | 是 | "logs/schedule_task.log" | 定时任务日志路径 |
+| files.file_cleanup | string | 否 | "logs/file_cleanup.log" | 文件清理日志路径 |
+
+**日志轮转说明：**
+
+- 启用日志轮转后，每天会自动创建新的日志文件
+- 历史日志文件命名格式：`原文件名.日期.log`（如 `scraper.log.2026-08-03.log`）
+- 超过 `backup_count` 天的旧日志会被自动删除
+- 建议保留 30-90 天的日志，便于问题排查
+
+**可选的轮转时间（when）：**
+
+| 值 | 说明 | 示例 |
+|----|------|------|
+| S | 每秒轮转 | interval=3600 表示每 3600 秒轮转 |
+| M | 每分钟轮转 | interval=60 表示每 60 分钟轮转 |
+| H | 每小时轮转 | interval=1 表示每小时轮转 |
+| D | 每天轮转 | interval=1 表示每天轮转 |
+| midnight | 午夜轮转 | interval=1 表示每天午夜轮转 |
+| w0-w6 | 每周轮转 | w0 表示周一，interval=1 表示每周轮转 |
 
 ---
 

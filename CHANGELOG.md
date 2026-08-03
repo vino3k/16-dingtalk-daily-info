@@ -2,6 +2,38 @@
 
 所有项目变更都将在此文件中记录。
 
+## [1.1.0] - 2026-08-03
+
+### 新增功能
+
+- 日志按日自动分割功能
+  - 使用 TimedRotatingFileHandler 实现日志轮转
+  - 每天午夜自动创建新的日志文件
+  - 历史日志文件命名格式：文件名.日期.log（如 scraper.log.2026-08-03.log）
+  - 默认保留最近 30 天的日志文件，可配置
+
+### 配置更新
+
+- config.json 新增 logging.rotation 配置节
+  - enabled: 是否启用日志轮转（默认 true）
+  - when: 轮转时间单位（默认 midnight）
+  - interval: 轮转间隔（默认 1 天）
+  - backup_count: 保留的历史日志数量（默认 30 天）
+- config.json 新增 logging.files.file_cleanup 配置项
+
+### 代码优化
+
+- config_loader.py 的 setup_logging() 函数新增参数
+  - when: 轮转时间单位
+  - interval: 轮转间隔
+  - backup_count: 保留数量
+  - encoding: 文件编码
+- 所有模块的日志配置改为从 config.json 读取轮转参数
+  - simple_scraper.py
+  - schedule_task_simple.py
+  - send_dingtalk.py
+  - cleanup_files.py
+
 ## [1.0.6] - 2026-07-31
 
 ### Bug 修复

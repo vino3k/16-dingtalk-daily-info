@@ -21,17 +21,23 @@ PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, PROJECT_ROOT)
 
 # 导入配置模块
-from config_loader import init_config, get_paths_config, setup_logging
+from config_loader import init_config, get_config, get_paths_config, setup_logging
 
 # 初始化配置
 init_config()
+config = get_config()
 paths_config = get_paths_config()
 
-# 配置日志
+# 配置日志（使用配置文件中的日志设置，支持按日自动分割）
+logging_config = config.get('logging', {})
+rotation_config = logging_config.get('rotation', {})
 setup_logging(
     log_file=os.path.join(paths_config['logs_dir'], 'file_cleanup.log'),
-    level='INFO',
-    format_str='%(asctime)s - %(levelname)s - %(message)s'
+    level=logging_config.get('level', 'INFO'),
+    format_str=logging_config.get('format', '%(asctime)s - %(levelname)s - %(message)s'),
+    when=rotation_config.get('when', 'midnight'),
+    interval=rotation_config.get('interval', 1),
+    backup_count=rotation_config.get('backup_count', 30)
 )
 logger = logging.getLogger(__name__)
 

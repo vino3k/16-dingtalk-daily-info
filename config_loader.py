@@ -361,23 +361,54 @@ def init_config() -> Dict[str, Any]:
     return config
 
 
-# 注意：不在此处配置日志，由调用方（simple_scraper.py 等）通过 logging.basicConfig(force=True) 配置
-# 这样可以确保日志同时输出到控制台和文件
+# 注意：不在此处配置日志，由调用方（simple_scraper.py 等）通过 setup_logging() 配置
+# 这样可以确保日志同时输出到控制台和文件，并支持按日自动分割
 
 # 暴露一个配置日志的函数供调用方使用
-def setup_logging(log_file: str = None, level: str = 'INFO', format_str: str = '%(asctime)s - %(levelname)s - %(message)s'):
+def setup_logging(
+    log_file: str = None, 
+    level: str = 'INFO', 
+    format_str: str = '%(asctime)s - %(levelname)s - %(message)s',
+    when: str = 'midnight',
+    interval: int = 1,
+    backup_count: int = 30,
+    encoding: str = 'utf-8'
+):
     """
-    配置日志系统
+    配置日志系统，支持按日自动分割
     
     Args:
         log_file: 日志文件路径，如果为 None 则只输出到控制台
-        level: 日志级别
+        level: 日志级别 (DEBUG, INFO, WARNING, ERROR, CRITICAL)
         format_str: 日志格式
+        when: 轮转时间单位 (S=秒, M=分, H=小时, D=天, midnight=午夜, w0-w6=星期几)
+        interval: 轮转间隔，配合 when 使用
+        backup_count: 保留的历史日志文件数量
+        encoding: 日志文件编码
     """
+    from logging.handlers import TimedRotatingFileHandler
+    
     handlers = [logging.StreamHandler()]
+    
     if log_file:
-        os.makedirs(os.path.dirname(log_file), exist_ok=True)
-        handlers.append(logging.FileHandler(log_file, mode='a', encoding='utf-8'))
+        log_dir = os.path.dirname(log_file)
+        os.makedirs(log_dir, exist_ok=True)
+        
+        # 使用 TimedRotatingFileHandler 实现按日分割
+        # when='midnight' 表示每天午夜轮转
+        # interval=1 表示每 1 个时间单位（这里是每天）
+        # backup_count 表示保留最近 N 天的日志
+        file_handler = TimedRotatingFileHandler(
+            filename=log_file,
+            when=when,
+            interval=interval,
+            backupCount=backup_count,
+            encoding=encoding,
+            delay=False
+        )
+        # 设置后缀格式：日志文件会变成 scraper.log.2024-01-15
+        file_handler.suffix = '%Y-%m-%d.log'
+        handlers.append(file_handler)
     
     logging.basicConfig(
         level=getattr(logging, level),
