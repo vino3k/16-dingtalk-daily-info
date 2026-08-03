@@ -14,6 +14,17 @@ scraper.log
 send_dingtalk.log
 schedule_task.log
 pm2-*.log
+logs/
+
+# Docker 构建上下文（开发用，不提交）
+code/
+
+# 临时测试文件
+test_files/
+test_logs/
+test_logging.py
+check_directory.py
+test_extract_links.py
 
 # 运行时数据
 00_new_data/
@@ -22,12 +33,6 @@ pm2-*.log
 01_old_data/03_third_level/
 attachments/
 02_pdf_to_txt/
-
-# 临时测试文件
-test_files/
-test_logs/
-check_directory.py
-test_extract_links.py
 
 # IDE
 .vscode/
