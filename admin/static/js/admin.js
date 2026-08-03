@@ -36,14 +36,21 @@ function showToast(message, type = 'info') {
 }
 
 // 模态框控制（替代 bootstrap.Modal）
+// 用 .show 类显示，用 .hidden + 移除 .show 隐藏
 function openModal(id) {
     const modal = document.getElementById(id);
-    if (modal) modal.classList.remove('hidden');
+    if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('show');
+    }
 }
 
 function closeModal(id) {
     const modal = document.getElementById(id);
-    if (modal) modal.classList.add('hidden');
+    if (modal) {
+        modal.classList.remove('show');
+        modal.classList.add('hidden');
+    }
 }
 
 // 关闭模态框的通用绑定（[data-close] 元素）

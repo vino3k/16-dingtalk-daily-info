@@ -15,18 +15,25 @@ body {
     line-height: var(--line-height-base);
 }
 
-/* 头部微调：在 base-layout.css 基础上叠加状态栏 */
+/* 头部微调：在 base-layout.css 基础上叠加状态栏
+   关键：base-layout.css 的 .menu 是 position:fixed 占满左侧 250px，
+   所以 .header 和 .content 也必须从侧边栏右侧（250px）开始 */
 .header {
     display: flex;
     align-items: center;
     justify-content: space-between;
     text-align: left;
+    margin-left: var(--sidebar-width);
+    height: 60px;
+    padding: 0 var(--spacing-5);
+    box-sizing: border-box;
 }
 
 .header h1 {
-    font-size: var(--font-size-xl);
+    font-size: var(--font-size-lg);
     margin: 0;
     color: var(--color-text-white);
+    font-weight: var(--font-weight-semibold);
 }
 
 .header-status {
@@ -294,11 +301,19 @@ body {
     color: var(--color-primary-dark);
 }
 
-/* ---------- 模态框（覆盖 components.css 默认样式以适配企业风格） ---------- */
-.modal {
+/* ---------- 模态框（覆盖 components.css 默认样式以适配企业风格） ----------
+   关键修复：components.css 有 .modal:not(.hidden) { display: block }，
+   特异性 (0,1,1) 高于 .modal (0,1,0)，所以单纯 .modal { display: none } 不生效。
+   使用 .modal.modal { display: none } 提升特异性到 (0,2,0)，压过 :not(.hidden) */
+.modal.modal {
     z-index: 1000;
     background-color: rgba(0, 0, 0, 0.5);
     padding: var(--spacing-5);
+    display: none;
+}
+
+.modal.modal.show {
+    display: block;
 }
 
 .modal-content {
@@ -484,4 +499,19 @@ body {
     background-color: var(--color-bg-white);
     border-radius: var(--radius-md);
     border: 1px dashed var(--color-border);
+}
+
+/* ---------- 响应式：小屏下侧边栏变为顶部导航 ---------- */
+@media (max-width: 767px) {
+    .header {
+        margin-left: 0;
+        height: auto;
+        padding: var(--spacing-3) var(--spacing-4);
+        flex-wrap: wrap;
+        gap: var(--spacing-2);
+    }
+
+    .header h1 {
+        font-size: var(--font-size-md);
+    }
 }

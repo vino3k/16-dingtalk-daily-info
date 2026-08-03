@@ -2,6 +2,20 @@
 
 所有项目变更都将在此文件中记录。
 
+## [1.3.1] - 2026-08-03
+
+### Bug 修复
+
+- 修复管理后台头部"管理后台"文字不可见的问题
+  - 根因：`base-layout.css` 的 `.menu` 是 `position: fixed` 占满左侧 250px，header 横跨全屏导致标题被侧边栏覆盖
+  - 修复：admin.css 的 `.header` 添加 `margin-left: var(--sidebar-width); height: 60px;`，让 header 从侧边栏右侧开始
+  - 小屏响应式：`@media (max-width: 767px)` 清零 `margin-left`
+
+- 修复页面加载时两个模态框默认显示、铺满全屏遮挡内容的问题
+  - 根因：`components.css` 有 `.modal:not(.hidden) { display: block; }`，特异性 (0,1,1) 高于 `.modal { display: none }` (0,1,0)
+  - 修复：使用 `.modal.modal { display: none }` 提升特异性到 (0,2,0)，压过 `:not(.hidden)` 伪类规则
+  - admin.js 的 `closeModal()` 同时移除 `.show` 和添加 `.hidden`，`openModal()` 添加 `.show` 同时移除 `.hidden`
+
 ## [1.3.0] - 2026-08-03
 
 ### 功能优化
