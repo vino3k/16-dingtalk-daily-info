@@ -2,6 +2,66 @@
 
 所有项目变更都将在此文件中记录。
 
+## [1.2.0] - 2026-08-03
+
+### 新增功能
+
+- 网站管理后台（Web UI）
+  - 端口 8080，提供 9 个核心功能：
+    1. 网站配置增删改查（CRUD）
+    2. URL 可访问性 + 链接数测试
+    3. 域名白名单管理
+    4. 爬取时间范围配置
+    5. 配置保存（带备份和回滚）
+    6. 服务状态监控
+    7. 立即执行爬取
+    8. 爬取任务状态查询
+    9. 爬取结果展示
+  - 使用 Flask 3.x + Bootstrap 5，单页应用（SPA）
+  - 配置修改支持备份和回滚机制
+  - 同一进程中集成调度器，无需额外进程
+
+### 新增模块
+
+- admin/app.py - Flask 主入口
+- admin/config_editor.py - 配置读写封装（带备份回滚）
+- admin/site_tester.py - URL 可访问性测试器
+- admin/crawler_runner.py - 爬虫进程管理
+- admin/status_monitor.py - 服务状态监控
+- admin/routes.py - API 路由定义
+- admin/templates/index.html - 单页应用入口
+- admin/static/css/admin.css - 自定义样式
+- admin/static/js/admin.js - 前端交互逻辑
+- tests/test_admin.py - 后端单元测试（11 个用例）
+
+### 配置变更
+
+- config.json 新增 admin 配置节（enabled/host/port/debug）
+- config.example.json 同步添加 admin 配置节
+- config.readme.md 新增 13. admin 配置章节
+- .env.example 新增 ADMIN_ENABLED/ADMIN_HOST/ADMIN_PORT 环境变量
+- requirements.txt 新增 Flask==3.0.0
+
+### Docker 变更
+
+- Dockerfile 启动命令从 `python schedule_task_simple.py` 修改为 `python admin/app.py`
+- docker-compose.yml 新增 8080 端口映射（8080:8080）
+
+### 测试
+
+- 新增 11 个单元测试，全部通过
+  - test_load_config：测试配置加载
+  - test_save_config_creates_backup：测试配置备份
+  - test_save_invalid_json_raises_error：测试错误处理
+  - test_get_sites：测试网站获取
+  - test_validate_url_invalid：测试 URL 验证
+  - test_classify_page_static：测试静态页面识别
+  - test_classify_page_dynamic：测试动态页面识别
+  - test_crawler_runner_init：测试爬虫运行器
+  - test_get_task_status_not_found：测试任务状态查询
+  - test_status_monitor_init：测试状态监控器
+  - test_list_articles_empty：测试文章列表
+
 ## [1.1.0] - 2026-08-03
 
 ### 新增功能
