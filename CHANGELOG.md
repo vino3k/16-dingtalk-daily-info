@@ -2,6 +2,18 @@
 
 所有项目变更都将在此文件中记录。
 
+## [1.3.0] - 2026-08-03
+
+### 功能优化
+
+- 企业级前端重构：彻底重写 [admin/templates/index.html](file:///e:/00.AIGC/16-dingtalk-daily-info/admin/templates/index.html)、[admin/static/css/admin.css](file:///e:/00.AIGC/16-dingtalk-daily-info/admin/static/css/admin.css)、[admin/static/js/admin.js](file:///e:/00.AIGC/16-dingtalk-daily-info/admin/static/js/admin.js)
+  - 布局改为企业级侧边栏 + 内容区（基于 95-unification-css 的 `.menu` + `.content` 结构）
+  - 完全替换 Bootstrap UI 控件（标签页/模态框/列表组/警告框）为企业级组件，全部颜色和间距引用 design-tokens.css 的 CSS 变量
+  - 移除 Bootstrap CSS 和 JS 依赖（体积从 ~230KB 降到 ~10KB）
+  - HTML 转义所有用户输入（XSS 防护）
+  - 引入 Toast 提示组件替代浏览器 alert
+  - 状态徽章、级别徽章、卡片列表、空状态、加载占位全部自定义
+
 ## [1.2.2] - 2026-08-03
 
 ### 功能优化

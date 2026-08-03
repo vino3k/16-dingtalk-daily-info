@@ -10,7 +10,7 @@
         // 直连 / 时 → 加载 /static/...
         // CSS 加载顺序参考 E:\00.AIGC\95-unification-css\HTML引入顺序说明.md：
         //   design-tokens → base-layout → components → responsive → admin.css
-        //   bootstrap.min.css 放在最后，覆盖组件库的全局重置以保留 Bootstrap 的标签页/模态框 JS 行为
+        //   完全使用统一设计系统，不再引入 Bootstrap（避免样式冲突和体积）
         (function() {
             var path = window.location.pathname;
             var match = path.match(/^(\/[^\/]+\/)/);
@@ -25,8 +25,7 @@
                 'css/base-layout.css',
                 'css/components.css',
                 'css/responsive.css',
-                'css/admin.css',
-                'css/bootstrap.min.css'
+                'css/admin.css'
             ];
             cssFiles.forEach(function(rel) {
                 var link = document.createElement('link');
@@ -41,146 +40,154 @@
     </script>
 </head>
 <body>
-    <nav class="navbar navbar-dark bg-dark">
-        <div class="container-fluid">
-            <span class="navbar-brand mb-0 h1">📰 知识产权资讯爬虫 - 管理后台</span>
-            <div class="d-flex" id="statusBar">
-                <span class="badge bg-success me-2" id="statusBadge">运行中</span>
-                <span class="text-light" id="statusInfo">加载中...</span>
+    <div class="container">
+        <!-- 头部 -->
+        <header class="header">
+            <h1>📰 知识产权资讯爬虫 - 管理后台</h1>
+            <div id="statusBar" class="header-status">
+                <span class="badge" id="statusBadge">运行中</span>
+                <span id="statusInfo">加载中...</span>
             </div>
-        </div>
-    </nav>
+        </header>
 
-    <div class="container-fluid mt-3">
-        <ul class="nav nav-tabs" id="mainTabs">
-            <li class="nav-item">
-                <a class="nav-link active" data-bs-toggle="tab" href="#tabSites">🌐 网站管理</a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link" data-bs-toggle="tab" href="#tabWhitelist">✅ 白名单</a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link" data-bs-toggle="tab" href="#tabTimeRange">⏰ 时间范围</a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link" data-bs-toggle="tab" href="#tabCrawl">🚀 立即执行</a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link" data-bs-toggle="tab" href="#tabStatus">📊 系统状态</a>
-            </li>
-        </ul>
+        <!-- 主体：左侧导航 + 右侧内容 -->
+        <div class="main-content">
+            <!-- 侧边栏导航 -->
+            <aside class="menu nav-menu">
+                <h2>功能导航</h2>
+                <ul>
+                    <li class="menu-item">
+                        <a href="#tabSites" class="menu-title active" data-target="tabSites">🌐 网站管理</a>
+                    </li>
+                    <li class="menu-item">
+                        <a href="#tabWhitelist" class="menu-title" data-target="tabWhitelist">✅ 域名白名单</a>
+                    </li>
+                    <li class="menu-item">
+                        <a href="#tabTimeRange" class="menu-title" data-target="tabTimeRange">⏰ 爬取时间范围</a>
+                    </li>
+                    <li class="menu-item">
+                        <a href="#tabCrawl" class="menu-title" data-target="tabCrawl">🚀 立即执行爬取</a>
+                    </li>
+                    <li class="menu-item">
+                        <a href="#tabStatus" class="menu-title" data-target="tabStatus">📊 系统状态</a>
+                    </li>
+                </ul>
+            </aside>
 
-        <div class="tab-content border border-top-0 p-3 bg-white">
-            <!-- Tab 1: 网站管理 -->
-            <div class="tab-pane fade show active" id="tabSites">
-                <div class="d-flex justify-content-between mb-3">
-                    <h4>网站管理</h4>
-                    <button class="btn btn-primary" onclick="showAddSiteModal()">+ 新增网站</button>
-                </div>
-                <div id="sitesList">加载中...</div>
-            </div>
+            <!-- 内容区 -->
+            <main class="content">
+                <!-- 网站管理 -->
+                <section id="tabSites" class="page active">
+                    <div class="page-header">
+                        <h2>🌐 网站管理</h2>
+                        <button class="btn btn-primary" id="btnAddSite">+ 新增网站</button>
+                    </div>
+                    <div id="sitesList">加载中...</div>
+                </section>
 
-            <!-- Tab 2: 白名单 -->
-            <div class="tab-pane fade" id="tabWhitelist">
-                <h4>域名白名单</h4>
-                <p class="text-muted">只有白名单内的域名会被爬取</p>
-                <div class="mb-3">
-                    <textarea class="form-control" id="whitelistText" rows="10" placeholder="每行一个域名"></textarea>
-                </div>
-                <button class="btn btn-primary" onclick="saveWhitelist()">保存白名单</button>
-            </div>
+                <!-- 白名单 -->
+                <section id="tabWhitelist" class="page">
+                    <div class="page-header">
+                        <h2>✅ 域名白名单</h2>
+                    </div>
+                    <p class="text-muted">只有白名单内的域名会被爬取，每行一个域名</p>
+                    <div class="form-group">
+                        <textarea class="form-textarea" id="whitelistText" rows="12" placeholder="例如：&#10;www.cnipa.gov.cn&#10;www.miit.gov.cn"></textarea>
+                    </div>
+                    <button class="btn btn-primary" id="btnSaveWhitelist">保存白名单</button>
+                </section>
 
-            <!-- Tab 3: 时间范围 -->
-            <div class="tab-pane fade" id="tabTimeRange">
-                <h4>爬取时间范围</h4>
-                <p class="text-muted">只爬取发布时间在 N 小时内的文章</p>
-                <div class="mb-3">
-                    <label>时间范围（小时）：</label>
-                    <input type="number" class="form-control" id="timeRangeHours" min="1" max="168" value="24">
-                </div>
-                <button class="btn btn-primary" onclick="saveTimeRange()">保存时间范围</button>
-            </div>
+                <!-- 时间范围 -->
+                <section id="tabTimeRange" class="page">
+                    <div class="page-header">
+                        <h2>⏰ 爬取时间范围</h2>
+                    </div>
+                    <p class="text-muted">只爬取发布时间在 N 小时内的文章</p>
+                    <div class="form-group">
+                        <label class="form-label">时间范围（小时）：</label>
+                        <input type="number" class="form-input" id="timeRangeHours" min="1" max="168" value="24">
+                    </div>
+                    <button class="btn btn-primary" id="btnSaveTimeRange">保存时间范围</button>
+                </section>
 
-            <!-- Tab 4: 立即执行 -->
-            <div class="tab-pane fade" id="tabCrawl">
-                <h4>立即执行爬取</h4>
-                <button class="btn btn-success" onclick="startCrawl()">🚀 开始爬取</button>
-                <button class="btn btn-secondary" onclick="refreshCrawlStatus()">↻ 刷新状态</button>
-                <div id="crawlStatus" class="mt-3"></div>
-                <h5 class="mt-4">今日爬取结果</h5>
-                <div id="crawlResults">加载中...</div>
-            </div>
+                <!-- 立即执行 -->
+                <section id="tabCrawl" class="page">
+                    <div class="page-header">
+                        <h2>🚀 立即执行爬取</h2>
+                    </div>
+                    <div class="action-bar">
+                        <button class="btn btn-success" id="btnStartCrawl">开始爬取</button>
+                        <button class="btn btn-gray" id="btnRefreshCrawl">刷新状态</button>
+                    </div>
+                    <div id="crawlStatus" class="info-block"></div>
+                    <h3 class="section-title">今日爬取结果</h3>
+                    <div id="crawlResults">加载中...</div>
+                </section>
 
-            <!-- Tab 5: 系统状态 -->
-            <div class="tab-pane fade" id="tabStatus">
-                <h4>系统状态</h4>
-                <div id="statusContent">加载中...</div>
-            </div>
+                <!-- 系统状态 -->
+                <section id="tabStatus" class="page">
+                    <div class="page-header">
+                        <h2>📊 系统状态</h2>
+                    </div>
+                    <div id="statusContent">加载中...</div>
+                </section>
+            </main>
         </div>
     </div>
 
     <!-- 新增/编辑网站模态框 -->
-    <div class="modal fade" id="siteModal" tabindex="-1">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="siteModalTitle">新增网站</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="mb-3" id="keyGroup">
-                        <label class="form-label">网站 Key（英文，唯一标识）</label>
-                        <input type="text" class="form-control" id="siteKey" placeholder="例如: cnipa">
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">网站名称</label>
-                        <input type="text" class="form-control" id="siteName" placeholder="例如: 国家知识产权局">
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">栏目列表</label>
-                        <div id="categoriesList"></div>
-                        <button class="btn btn-sm btn-secondary mt-2" onclick="addCategory()">+ 添加栏目</button>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
-                    <button type="button" class="btn btn-primary" onclick="saveSite()">保存</button>
-                </div>
+    <div class="modal" id="siteModal">
+        <div class="modal-content wide">
+            <span class="modal-close" data-close>&times;</span>
+            <h3 class="modal-title" id="siteModalTitle">新增网站</h3>
+            <div class="form-group" id="keyGroup">
+                <label class="form-label">网站 Key（英文，唯一标识）</label>
+                <input type="text" class="form-input" id="siteKey" placeholder="例如：cnipa">
+            </div>
+            <div class="form-group">
+                <label class="form-label">网站名称</label>
+                <input type="text" class="form-input" id="siteName" placeholder="例如：国家知识产权局">
+            </div>
+            <div class="form-group">
+                <label class="form-label">栏目列表</label>
+                <div id="categoriesList"></div>
+                <button class="btn btn-sm btn-gray" id="btnAddCategory">+ 添加栏目</button>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-gray" data-close>取消</button>
+                <button class="btn btn-primary" id="btnSaveSite">保存</button>
             </div>
         </div>
     </div>
 
     <!-- URL 测试模态框 -->
-    <div class="modal fade" id="testModal" tabindex="-1">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">URL 测试</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <label>URL：</label>
-                        <input type="text" class="form-control" id="testUrl" placeholder="https://example.com">
-                    </div>
-                    <button class="btn btn-primary" onclick="runTest()">开始测试</button>
-                    <div id="testResult" class="mt-3"></div>
-                </div>
+    <div class="modal" id="testModal">
+        <div class="modal-content">
+            <span class="modal-close" data-close>&times;</span>
+            <h3 class="modal-title">URL 测试</h3>
+            <div class="form-group">
+                <label class="form-label">URL</label>
+                <input type="text" class="form-input" id="testUrl" placeholder="https://example.com">
             </div>
+            <div class="modal-actions">
+                <button class="btn btn-gray" data-close>关闭</button>
+                <button class="btn btn-primary" id="btnRunTest">开始测试</button>
+            </div>
+            <div id="testResult" class="info-block" style="display:none;"></div>
         </div>
     </div>
 
+    <!-- 全局消息提示 -->
+    <div id="toast" class="toast"></div>
+
     <script>
-        // 动态注入 JS（绝对路径，不依赖 <base> 解析）
+        // 动态注入 admin.js（绝对路径，不依赖 <base> 解析）
+        // 不再需要 bootstrap.bundle.min.js（模态框和标签页切换已用纯 JS 实现）
         (function() {
             var prefix = window.__APP_PREFIX__ || '/';
-            var js1 = document.createElement('script');
-            js1.src = prefix + 'static/js/bootstrap.bundle.min.js';
-            document.body.appendChild(js1);
-
-            var js2 = document.createElement('script');
-            js2.src = prefix + 'static/js/admin.js';
-            document.body.appendChild(js2);
+            var js = document.createElement('script');
+            js.src = prefix + 'static/js/admin.js';
+            document.body.appendChild(js);
         })();
     </script>
 </body>

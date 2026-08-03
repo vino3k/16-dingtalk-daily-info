@@ -1,11 +1,11 @@
-// 管理后台前端逻辑
+// 管理后台前端逻辑（企业级重构版）
 // 自动检测当前 URL 的路径前缀（适配 nginx 反向代理）
 // 例如：浏览器 URL = http://host/16-dingtalk-daily-info/
 //       API_BASE = '/16-dingtalk-daily-info'
 //       api('/api/sites') → fetch('/16-dingtalk-daily-info/api/sites')
+
 const API_BASE = (() => {
     const path = window.location.pathname;
-    // 查找 /admin/、/xx-dingtalk-daily-info/ 等应用前缀
     const match = path.match(/^(\/[^\/]+\/)/);
     return match ? match[1].replace(/\/$/, '') : '';
 })();
@@ -19,8 +19,70 @@ async function api(path, options = {}) {
     return await response.json();
 }
 
-function showAlert(message, type = 'info') {
-    alert(`[${type.toUpperCase()}] ${message}`);
+// Toast 提示（替代 alert）
+let toastTimer = null;
+function showToast(message, type = 'info') {
+    const el = document.getElementById('toast');
+    if (!el) {
+        alert(message);
+        return;
+    }
+    el.className = 'toast toast-' + type + ' show';
+    el.textContent = message;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+        el.classList.remove('show');
+    }, 2500);
+}
+
+// 模态框控制（替代 bootstrap.Modal）
+function openModal(id) {
+    const modal = document.getElementById(id);
+    if (modal) modal.classList.remove('hidden');
+}
+
+function closeModal(id) {
+    const modal = document.getElementById(id);
+    if (modal) modal.classList.add('hidden');
+}
+
+// 关闭模态框的通用绑定（[data-close] 元素）
+document.addEventListener('click', (e) => {
+    if (e.target.matches('[data-close]')) {
+        const modal = e.target.closest('.modal');
+        if (modal) modal.classList.add('hidden');
+    }
+});
+
+// 标签页切换（侧边栏菜单）
+function switchTab(targetId) {
+    // 切换 menu-title active
+    document.querySelectorAll('.menu-title').forEach(el => el.classList.remove('active'));
+    const activeMenu = document.querySelector('.menu-title[data-target="' + targetId + '"]');
+    if (activeMenu) activeMenu.classList.add('active');
+
+    // 切换 page 显示
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    const targetPage = document.getElementById(targetId);
+    if (targetPage) targetPage.classList.add('active');
+
+    // 触发对应加载
+    onTabShow(targetId);
+}
+
+document.querySelectorAll('.menu-title').forEach(el => {
+    el.addEventListener('click', (e) => {
+        e.preventDefault();
+        switchTab(el.dataset.target);
+    });
+});
+
+async function onTabShow(targetId) {
+    if (targetId === 'tabSites') await loadSites();
+    else if (targetId === 'tabWhitelist') await loadWhitelist();
+    else if (targetId === 'tabTimeRange') await loadTimeRange();
+    else if (targetId === 'tabCrawl') await refreshCrawlStatus();
+    else if (targetId === 'tabStatus') await loadSystemStatus();
 }
 
 // ===== 状态栏 =====
@@ -49,43 +111,59 @@ async function loadSites() {
         currentSites = result.data;
         renderSites();
     } else {
-        document.getElementById('sitesList').innerHTML = `<div class="alert alert-danger">${result.error}</div>`;
+        document.getElementById('sitesList').innerHTML =
+            `<div class="alert alert-danger">加载失败：${escapeHtml(result.error)}</div>`;
     }
 }
 
 function renderSites() {
     const container = document.getElementById('sitesList');
-    if (Object.keys(currentSites).length === 0) {
-        container.innerHTML = '<p class="text-muted">暂无网站</p>';
+    const keys = Object.keys(currentSites);
+    if (keys.length === 0) {
+        container.innerHTML = '<div class="empty-state">暂无网站，点击右上角"新增网站"开始</div>';
         return;
     }
 
-    let html = '<div class="list-group">';
-    for (const [key, site] of Object.entries(currentSites)) {
+    let html = '';
+    for (const key of keys) {
+        const site = currentSites[key];
         html += `
-            <div class="list-group-item">
-                <div class="d-flex justify-content-between align-items-center">
-                    <h5>${site.name} <span class="badge bg-secondary">${key}</span></h5>
-                    <div>
-                        <button class="btn btn-sm btn-warning" onclick="editSite('${key}')">编辑</button>
+            <div class="list-card">
+                <div class="list-card-header">
+                    <h3 class="list-card-title">${escapeHtml(site.name)}<span class="key-badge">${escapeHtml(key)}</span></h3>
+                    <div class="list-card-actions">
+                        <button class="btn btn-sm btn-secondary" onclick="editSite('${escapeAttr(key)}')">编辑</button>
                         <button class="btn btn-sm btn-info" onclick="showTestModal()">测试</button>
-                        <button class="btn btn-sm btn-danger" onclick="deleteSite('${key}')">删除</button>
+                        <button class="btn btn-sm btn-gray" onclick="deleteSite('${escapeAttr(key)}')">删除</button>
                     </div>
                 </div>
-                <ul class="mt-2">
-                    ${site.categories.map(cat => `
+                <ul class="category-list">
+                    ${(site.categories || []).map(cat => `
                         <li>
-                            <strong>${cat.name}</strong>:
-                            <a href="${cat.url}" target="_blank">${cat.url}</a>
-                            <button class="btn btn-sm btn-link" onclick="testSingleUrl('${cat.url}')">测试</button>
+                            <span class="category-name">${escapeHtml(cat.name)}</span>
+                            <a href="${escapeAttr(cat.url)}" target="_blank" class="category-url">${escapeHtml(cat.url)}</a>
+                            <button class="btn btn-sm btn-gray" onclick="testSingleUrl('${escapeAttr(cat.url)}')">测试</button>
                         </li>
                     `).join('')}
                 </ul>
             </div>
         `;
     }
-    html += '</div>';
     container.innerHTML = html;
+}
+
+function escapeHtml(s) {
+    if (s === null || s === undefined) return '';
+    return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function escapeAttr(s) {
+    return escapeHtml(s);
 }
 
 function showAddSiteModal() {
@@ -96,28 +174,29 @@ function showAddSiteModal() {
     document.getElementById('keyGroup').style.display = 'block';
     document.getElementById('categoriesList').innerHTML = '';
     addCategory();
-    new bootstrap.Modal(document.getElementById('siteModal')).show();
+    openModal('siteModal');
 }
 
 function editSite(key) {
     const site = currentSites[key];
+    if (!site) return;
     document.getElementById('siteModalTitle').textContent = '编辑网站';
     document.getElementById('siteKey').value = key;
     document.getElementById('siteKey').disabled = true;
-    document.getElementById('siteName').value = site.name;
+    document.getElementById('siteName').value = site.name || '';
     document.getElementById('keyGroup').style.display = 'none';
     document.getElementById('categoriesList').innerHTML = '';
-    site.categories.forEach(cat => addCategory(cat.name, cat.url));
-    new bootstrap.Modal(document.getElementById('siteModal')).show();
+    (site.categories || []).forEach(cat => addCategory(cat.name, cat.url));
+    openModal('siteModal');
 }
 
 function addCategory(name = '', url = '') {
     const div = document.createElement('div');
-    div.className = 'input-group mb-2';
+    div.className = 'category-input-row';
     div.innerHTML = `
-        <input type="text" class="form-control cat-name" placeholder="栏目名" value="${name}">
-        <input type="text" class="form-control cat-url" placeholder="URL" value="${url}">
-        <button class="btn btn-outline-danger" type="button" onclick="this.parentElement.remove()">删除</button>
+        <input type="text" class="form-input cat-name" placeholder="栏目名" value="${escapeAttr(name)}">
+        <input type="text" class="form-input cat-url" placeholder="URL" value="${escapeAttr(url)}">
+        <button class="btn btn-sm btn-gray" type="button" onclick="this.parentElement.remove()">删除</button>
     `;
     document.getElementById('categoriesList').appendChild(div);
 }
@@ -126,16 +205,16 @@ async function saveSite() {
     const key = document.getElementById('siteKey').value.trim();
     const name = document.getElementById('siteName').value.trim();
     const categories = [];
-    document.querySelectorAll('#categoriesList .input-group').forEach(group => {
-        const catName = group.querySelector('.cat-name').value.trim();
-        const catUrl = group.querySelector('.cat-url').value.trim();
+    document.querySelectorAll('#categoriesList .category-input-row').forEach(row => {
+        const catName = row.querySelector('.cat-name').value.trim();
+        const catUrl = row.querySelector('.cat-url').value.trim();
         if (catName && catUrl) {
             categories.push({ name: catName, url: catUrl });
         }
     });
 
     if (!key || !name || categories.length === 0) {
-        showAlert('请填写完整信息', 'warning');
+        showToast('请填写完整信息', 'warning');
         return;
     }
 
@@ -143,34 +222,35 @@ async function saveSite() {
     const isEdit = document.getElementById('siteKey').disabled;
 
     const result = isEdit
-        ? await api(`/api/sites/${key}`, { method: 'PUT', body: JSON.stringify(data) })
+        ? await api(`/api/sites/${encodeURIComponent(key)}`, { method: 'PUT', body: JSON.stringify(data) })
         : await api('/api/sites', { method: 'POST', body: JSON.stringify({ key, ...data }) });
 
     if (result.success) {
-        showAlert('保存成功');
-        bootstrap.Modal.getInstance(document.getElementById('siteModal')).hide();
+        showToast('保存成功', 'success');
+        closeModal('siteModal');
         await loadSites();
     } else {
-        showAlert('保存失败: ' + result.error, 'error');
+        showToast('保存失败: ' + result.error, 'error');
     }
 }
 
 async function deleteSite(key) {
     if (!confirm(`确定删除网站 "${key}" 吗？`)) return;
-    const result = await api(`/api/sites/${key}`, { method: 'DELETE' });
+    const result = await api(`/api/sites/${encodeURIComponent(key)}`, { method: 'DELETE' });
     if (result.success) {
-        showAlert('删除成功');
+        showToast('删除成功', 'success');
         await loadSites();
     } else {
-        showAlert('删除失败: ' + result.error, 'error');
+        showToast('删除失败: ' + result.error, 'error');
     }
 }
 
 // ===== URL 测试 =====
 function showTestModal() {
     document.getElementById('testUrl').value = '';
+    document.getElementById('testResult').style.display = 'none';
     document.getElementById('testResult').innerHTML = '';
-    new bootstrap.Modal(document.getElementById('testModal')).show();
+    openModal('testModal');
 }
 
 function testSingleUrl(url) {
@@ -181,33 +261,37 @@ function testSingleUrl(url) {
 async function runTest() {
     const url = document.getElementById('testUrl').value.trim();
     if (!url) {
-        showAlert('请输入 URL', 'warning');
+        showToast('请输入 URL', 'warning');
         return;
     }
 
-    document.getElementById('testResult').innerHTML = '<p>测试中...</p>';
+    const resultBox = document.getElementById('testResult');
+    resultBox.style.display = 'block';
+    resultBox.className = 'info-block';
+    resultBox.innerHTML = '<p>测试中...</p>';
+
     const result = await api('/api/test', { method: 'POST', body: JSON.stringify({ url }) });
 
     if (result.success) {
         const r = result.data;
         const status = r.is_simple_page ? '✅ 简单页面' : '⚠️ 复杂页面';
-        const color = r.is_simple_page ? 'success' : 'warning';
-        document.getElementById('testResult').innerHTML = `
-            <div class="alert alert-${color}">
-                <h6>${status}</h6>
-                <ul class="mb-0">
-                    <li>状态码: ${r.status_code || 'N/A'}</li>
-                    <li>响应时间: ${r.response_time_ms} ms</li>
-                    <li>内容大小: ${r.content_length} 字节</li>
-                    <li>链接数: ${r.link_count}</li>
-                    <li>是否动态: ${r.is_dynamic ? '是' : '否'}</li>
-                    <li>标题: ${r.title || '(无)'}</li>
-                    ${r.error ? `<li class="text-danger">错误: ${r.error}</li>` : ''}
-                </ul>
-            </div>
+        const alertClass = r.is_simple_page ? 'alert-success' : 'alert-warning';
+        resultBox.className = 'alert ' + alertClass;
+        resultBox.innerHTML = `
+            <h4>${status}</h4>
+            <ul style="margin: 8px 0 0 0; padding-left: 20px;">
+                <li>状态码: ${r.status_code || 'N/A'}</li>
+                <li>响应时间: ${r.response_time_ms} ms</li>
+                <li>内容大小: ${r.content_length} 字节</li>
+                <li>链接数: ${r.link_count}</li>
+                <li>是否动态: ${r.is_dynamic ? '是' : '否'}</li>
+                <li>标题: ${escapeHtml(r.title) || '(无)'}</li>
+                ${r.error ? `<li class="text-danger">错误: ${escapeHtml(r.error)}</li>` : ''}
+            </ul>
         `;
     } else {
-        document.getElementById('testResult').innerHTML = `<div class="alert alert-danger">${result.error}</div>`;
+        resultBox.className = 'alert alert-danger';
+        resultBox.innerHTML = '测试失败：' + escapeHtml(result.error);
     }
 }
 
@@ -215,18 +299,21 @@ async function runTest() {
 async function loadWhitelist() {
     const result = await api('/api/whitelist');
     if (result.success) {
-        document.getElementById('whitelistText').value = result.data.join('\n');
+        document.getElementById('whitelistText').value = (result.data || []).join('\n');
     }
 }
 
 async function saveWhitelist() {
     const text = document.getElementById('whitelistText').value;
     const domains = text.split('\n').map(s => s.trim()).filter(s => s);
-    const result = await api('/api/whitelist', { method: 'POST', body: JSON.stringify({ domains }) });
+    const result = await api('/api/whitelist', {
+        method: 'POST',
+        body: JSON.stringify({ domains })
+    });
     if (result.success) {
-        showAlert('保存成功');
+        showToast('保存成功', 'success');
     } else {
-        showAlert('保存失败: ' + result.error, 'error');
+        showToast('保存失败: ' + result.error, 'error');
     }
 }
 
@@ -240,11 +327,18 @@ async function loadTimeRange() {
 
 async function saveTimeRange() {
     const hours = parseInt(document.getElementById('timeRangeHours').value);
-    const result = await api('/api/time-range', { method: 'POST', body: JSON.stringify({ hours }) });
+    if (isNaN(hours) || hours < 1) {
+        showToast('请输入有效的小时数（≥1）', 'warning');
+        return;
+    }
+    const result = await api('/api/time-range', {
+        method: 'POST',
+        body: JSON.stringify({ hours })
+    });
     if (result.success) {
-        showAlert('保存成功');
+        showToast('保存成功', 'success');
     } else {
-        showAlert('保存失败: ' + result.error, 'error');
+        showToast('保存失败: ' + result.error, 'error');
     }
 }
 
@@ -255,67 +349,76 @@ async function startCrawl() {
     const result = await api('/api/crawl', { method: 'POST', body: JSON.stringify({}) });
     if (result.success) {
         currentTaskId = result.task_id;
-        showAlert('爬取任务已启动: ' + currentTaskId);
-        refreshCrawlStatus();
+        showToast('爬取任务已启动: ' + currentTaskId, 'success');
+        await refreshCrawlStatus();
     } else {
-        showAlert('启动失败: ' + result.error, 'error');
+        showToast('启动失败: ' + result.error, 'error');
     }
 }
 
 async function refreshCrawlStatus() {
+    const statusBox = document.getElementById('crawlStatus');
     if (!currentTaskId) {
-        document.getElementById('crawlStatus').innerHTML = '<p class="text-muted">点击"开始爬取"启动任务</p>';
+        statusBox.className = 'info-block';
+        statusBox.innerHTML = '<p class="text-muted">点击"开始爬取"启动任务</p>';
     } else {
-        const result = await api(`/api/crawl/${currentTaskId}`);
+        const result = await api(`/api/crawl/${encodeURIComponent(currentTaskId)}`);
         if (result.success) {
             const s = result.data;
             const badge = s.status === 'running' ? 'warning' : s.status === 'success' ? 'success' : 'secondary';
-            document.getElementById('crawlStatus').innerHTML = `
-                <div class="card">
-                    <div class="card-body">
-                        <h6>任务: ${s.task_id} <span class="badge bg-${badge}">${s.status}</span></h6>
-                        <p class="mb-1">开始时间: ${s.started_at}</p>
-                        <p class="mb-1">退出码: ${s.exit_code !== null ? s.exit_code : '运行中'}</p>
-                        <details>
-                            <summary>最近日志</summary>
-                            <pre style="max-height: 200px; overflow-y: auto; background: #f5f5f5; padding: 10px;">${s.log_tail || '(无)'}</pre>
-                        </details>
-                    </div>
+            statusBox.className = 'task-status';
+            statusBox.innerHTML = `
+                <div class="task-meta">
+                    <h4>任务: ${escapeHtml(s.task_id || '')}</h4>
+                    <span class="level-badge level-${s.status === 'success' ? 3 : s.status === 'running' ? 2 : 1}">${escapeHtml(s.status || '')}</span>
                 </div>
+                <p class="task-info">开始时间: ${escapeHtml(s.started_at || '-')}</p>
+                <p class="task-info">退出码: ${s.exit_code !== null ? s.exit_code : '运行中'}</p>
+                <details>
+                    <summary>最近日志</summary>
+                    <pre>${escapeHtml(s.log_tail || '(无)')}</pre>
+                </details>
             `;
+        } else {
+            statusBox.className = 'alert alert-danger';
+            statusBox.innerHTML = '状态获取失败：' + escapeHtml(result.error);
         }
     }
 
     // 同时刷新结果
-    loadResults();
+    await loadResults();
 }
 
 async function loadResults() {
     const result = await api('/api/results?limit=20');
     if (result.success) {
-        const articles = result.data;
+        const articles = result.data || [];
+        const box = document.getElementById('crawlResults');
         if (articles.length === 0) {
-            document.getElementById('crawlResults').innerHTML = '<p class="text-muted">今日暂无爬取结果</p>';
+            box.innerHTML = '<div class="empty-state">今日暂无爬取结果</div>';
             return;
         }
-        let html = '<div class="list-group">';
+        let html = '';
         articles.forEach(a => {
-            const badgeColor = a.category.includes('一级') ? 'danger' : a.category.includes('二级') ? 'warning' : 'info';
+            let level = 3;
+            if (a.category && a.category.includes('一级')) level = 1;
+            else if (a.category && a.category.includes('二级')) level = 2;
             html += `
-                <div class="list-group-item">
-                    <div class="d-flex justify-content-between">
-                        <div>
-                            <span class="badge bg-${badgeColor}">${a.category}</span>
-                            <strong>${a.source}</strong>
-                        </div>
-                        <small>${a.created_at}</small>
+                <div class="list-card">
+                    <div class="list-card-header">
+                        <h3 class="list-card-title">
+                            <span class="level-badge level-${level}">${escapeHtml(a.category || '')}</span>
+                            ${escapeHtml(a.source || '')}
+                        </h3>
+                        <small class="text-muted">${escapeHtml(a.created_at || '')}</small>
                     </div>
-                    <a href="${a.url}" target="_blank">${a.title}</a>
+                    <div class="list-card-body">
+                        <a href="${escapeAttr(a.url)}" target="_blank" style="color: var(--color-primary); text-decoration: none;">${escapeHtml(a.title || '')}</a>
+                    </div>
                 </div>
             `;
         });
-        html += '</div>';
-        document.getElementById('crawlResults').innerHTML = html;
+        box.innerHTML = html;
     }
 }
 
@@ -325,10 +428,10 @@ async function loadSystemStatus() {
     if (result.success) {
         const s = result.data;
         document.getElementById('statusContent').innerHTML = `
-            <table class="table">
-                <tr><th>容器运行</th><td>${s.container_running ? '✅ 是' : '❌ 否'}</td></tr>
-                <tr><th>调度器运行</th><td>${s.scheduler_process_running ? '✅ 是' : '❌ 否'}</td></tr>
-                <tr><th>上次爬取时间</th><td>${s.last_crawl_time || '无'}</td></tr>
+            <table class="status-table">
+                <tr><th>容器运行</th><td>${s.container_running ? '<span class="text-success">✅ 是</span>' : '<span class="text-danger">❌ 否</span>'}</td></tr>
+                <tr><th>调度器运行</th><td>${s.scheduler_process_running ? '<span class="text-success">✅ 是</span>' : '<span class="text-danger">❌ 否</span>'}</td></tr>
+                <tr><th>上次爬取时间</th><td>${escapeHtml(s.last_crawl_time) || '无'}</td></tr>
                 <tr><th>今日文章数</th><td>${s.total_articles_today}</td></tr>
                 <tr><th>日志文件大小</th><td>${s.log_file_size_kb} KB</td></tr>
                 <tr><th>磁盘总量</th><td>${s.disk_usage.total_mb} MB</td></tr>
@@ -339,15 +442,15 @@ async function loadSystemStatus() {
     }
 }
 
-// ===== Tab 切换加载 =====
-document.getElementById('mainTabs').addEventListener('shown.bs.tab', async (e) => {
-    const target = e.target.getAttribute('href');
-    if (target === '#tabSites') await loadSites();
-    else if (target === '#tabWhitelist') await loadWhitelist();
-    else if (target === '#tabTimeRange') await loadTimeRange();
-    else if (target === '#tabCrawl') await refreshCrawlStatus();
-    else if (target === '#tabStatus') await loadSystemStatus();
-});
+// ===== 事件绑定 =====
+document.getElementById('btnAddSite').addEventListener('click', showAddSiteModal);
+document.getElementById('btnAddCategory').addEventListener('click', () => addCategory());
+document.getElementById('btnSaveSite').addEventListener('click', saveSite);
+document.getElementById('btnRunTest').addEventListener('click', runTest);
+document.getElementById('btnSaveWhitelist').addEventListener('click', saveWhitelist);
+document.getElementById('btnSaveTimeRange').addEventListener('click', saveTimeRange);
+document.getElementById('btnStartCrawl').addEventListener('click', startCrawl);
+document.getElementById('btnRefreshCrawl').addEventListener('click', refreshCrawlStatus);
 
 // ===== 初始化 =====
 (async function init() {
