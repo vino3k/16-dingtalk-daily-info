@@ -144,12 +144,19 @@ class ConfigEditor:
         return self.save(data)
 
     def get_allowed_domains(self) -> List[str]:
-        """获取域名白名单"""
+        """获取域名白名单（兼容 spider.allowed_domains 和根级 allowed_domains）"""
         data = self.load()
+        # 优先读取 spider.allowed_domains（实际位置）
+        spider = data.get('spider', {})
+        if 'allowed_domains' in spider:
+            return spider['allowed_domains']
+        # 兼容根级别
         return data.get('allowed_domains', [])
 
     def set_allowed_domains(self, domains: List[str]) -> str:
-        """设置域名白名单"""
+        """设置域名白名单（写入 spider.allowed_domains，保持与原文件结构一致）"""
         data = self.load()
-        data['allowed_domains'] = domains
+        if 'spider' not in data:
+            data['spider'] = {}
+        data['spider']['allowed_domains'] = domains
         return self.save(data)

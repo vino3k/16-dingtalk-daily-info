@@ -150,3 +150,56 @@ def test_list_articles_empty():
     os.makedirs(monitor.new_data_dir, exist_ok=True)
     articles = monitor.list_recent_articles(limit=10)
     assert isinstance(articles, list)
+
+
+def test_get_allowed_domains_from_spider_node():
+    """测试从 spider.allowed_domains 读取白名单（实际位置）"""
+    tmpdir = tempfile.mkdtemp()
+    try:
+        config_path = os.path.join(tmpdir, 'config.json')
+        config_data = {
+            "spider": {
+                "allowed_domains": ["www.cnipa.gov.cn", "www.miit.gov.cn"]
+            }
+        }
+        with open(config_path, 'w', encoding='utf-8') as f:
+            json.dump(config_data, f)
+        editor = ConfigEditor(config_path)
+        domains = editor.get_allowed_domains()
+        assert domains == ["www.cnipa.gov.cn", "www.miit.gov.cn"]
+    finally:
+        shutil.rmtree(tmpdir)
+
+
+def test_set_allowed_domains_writes_to_spider_node():
+    """测试写入白名单到 spider.allowed_domains"""
+    tmpdir = tempfile.mkdtemp()
+    try:
+        config_path = os.path.join(tmpdir, 'config.json')
+        config_data = {"spider": {"time_range_hours": 24}}
+        with open(config_path, 'w', encoding='utf-8') as f:
+            json.dump(config_data, f)
+        editor = ConfigEditor(config_path)
+        editor.set_allowed_domains(["example.com", "test.com"])
+        # 重新加载验证
+        with open(config_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        assert data['spider']['allowed_domains'] == ["example.com", "test.com"]
+        # 不应该在根级别创建
+        assert 'allowed_domains' not in data
+    finally:
+        shutil.rmtree(tmpdir)
+
+
+def test_get_allowed_domains_empty():
+    """测试白名单为空时返回空列表"""
+    tmpdir = tempfile.mkdtemp()
+    try:
+        config_path = os.path.join(tmpdir, 'config.json')
+        with open(config_path, 'w', encoding='utf-8') as f:
+            json.dump({}, f)
+        editor = ConfigEditor(config_path)
+        domains = editor.get_allowed_domains()
+        assert domains == []
+    finally:
+        shutil.rmtree(tmpdir)
