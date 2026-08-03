@@ -1,0 +1,328 @@
+/* ============================================
+   组件库 - Components
+   ============================================ */
+
+/* ----------------------------------------
+   按钮系统
+   ---------------------------------------- */
+.btn {
+  padding: 8px 16px;
+  border: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  font-size: var(--font-size-base);
+  transition: background-color var(--transition-fast);
+  white-space: nowrap;
+}
+
+/* 按钮变体 */
+.btn-primary { background-color: var(--color-primary); color: white; }
+.btn-primary:hover { background-color: var(--color-primary-dark); }
+
+.btn-secondary { background-color: var(--color-warning); color: white; }
+.btn-secondary:hover { background-color: var(--color-warning-dark); }
+
+.btn-success { background-color: var(--color-success); color: white; }
+.btn-success:hover { background-color: var(--color-success-dark); }
+
+.btn-accent { background-color: var(--color-secondary); color: white; }
+.btn-accent:hover { background-color: var(--color-secondary-dark); }
+
+.btn-info { background-color: #16a085; color: white; }
+.btn-info:hover { background-color: #138d75; }
+
+.btn-gray { background-color: var(--color-gray); color: white; }
+.btn-gray:hover { background-color: var(--color-gray-dark); }
+
+/* 按钮尺寸 */
+.btn-sm {
+  padding: 3px 6px;
+  font-size: var(--font-size-xs);
+  line-height: 1;
+}
+
+/* 特殊按钮 */
+.btn-load-more {
+  background-color: var(--color-primary);
+  color: white;
+  padding: 10px 20px;
+  margin: 15px auto;
+  display: block;
+}
+
+/* ----------------------------------------
+   表格系统
+   ---------------------------------------- */
+.table-container {
+  background-color: var(--color-bg-white);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  overflow: auto;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 800px;
+}
+
+.data-table th,
+.data-table td {
+  padding: 12px 15px;
+  text-align: left;
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.data-table th {
+  background-color: var(--color-primary);
+  color: white;
+  font-weight: var(--font-weight-semibold);
+  position: sticky;
+  top: 0;
+}
+
+.data-table tr:hover {
+  background-color: var(--color-bg-hover);
+}
+
+.data-table tr:nth-child(even) {
+  background-color: var(--color-bg-alt);
+}
+
+.data-table tr:nth-child(even):hover {
+  background-color: #e9ecef;
+}
+
+/* ----------------------------------------
+   表单与输入框
+   ---------------------------------------- */
+.form-group {
+  margin-bottom: 15px;
+}
+
+.form-label {
+  display: block;
+  margin-bottom: 5px;
+  font-weight: bold;
+}
+
+.form-input,
+.form-select,
+.form-textarea {
+  padding: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  width: 100%;
+  box-sizing: border-box;
+  font-family: inherit;
+}
+
+.form-textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+/* 搜索区域 */
+.search-container {
+  margin-bottom: 15px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.search-input {
+  padding: 8px;
+  width: 120px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+/* ----------------------------------------
+   模态框系统
+   ---------------------------------------- */
+.modal {
+  position: fixed;
+  z-index: 1000;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0,0,0,0.5);
+  display: none;
+  overflow: auto;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.modal:not(.hidden) {
+  display: block;
+}
+
+.modal-content {
+  background-color: var(--color-bg-white);
+  margin: 5% auto;
+  padding: 20px;
+  border: 1px solid #888;
+  width: 90%;
+  max-width: 600px;
+  border-radius: var(--radius-lg);
+  position: relative;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.modal-content.wide {
+  max-width: 700px;
+}
+
+.modal-close {
+  color: var(--color-text-muted);
+  position: absolute;
+  right: 15px;
+  top: 10px;
+  font-size: 28px;
+  font-weight: bold;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.modal-close:hover {
+  color: var(--color-text-primary);
+}
+
+.modal-title {
+  margin-top: 0;
+  margin-bottom: 20px;
+  color: var(--color-dark);
+}
+
+/* 信息提示块 */
+.info-block {
+  margin-top: 20px;
+  padding: 15px;
+  background-color: var(--color-bg-hover);
+  border-radius: var(--radius-md);
+  border-left: 4px solid var(--color-primary);
+}
+
+/* ----------------------------------------
+   导航菜单组件
+   ---------------------------------------- */
+.nav-menu h2 {
+  font-size: var(--font-size-xl);
+  margin-bottom: var(--spacing-2);
+  color: var(--color-light);
+}
+
+.nav-menu ul {
+  list-style-type: none;
+  padding-left: 0;
+}
+
+.menu-item {
+  margin-bottom: var(--spacing-2);
+}
+
+.menu-title {
+  display: block;
+  padding: var(--spacing-4);
+  cursor: pointer;
+  border-radius: var(--radius-md);
+  background-color: var(--color-dark);
+  transition: background-color var(--transition-fast);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-medium);
+  margin-bottom: var(--spacing-1);
+  position: relative;
+}
+
+.menu-title:hover {
+  background-color: var(--color-primary-dark);
+}
+
+.menu-title.active {
+  background-color: var(--color-primary);
+}
+
+/* 展开箭头 */
+.menu-title.has-children::after {
+  content: "▼";
+  float: right;
+  font-size: var(--font-size-sm);
+  transition: transform var(--transition-fast);
+}
+
+.menu-title.active::after {
+  transform: rotate(180deg);
+}
+
+/* 子菜单 */
+.submenu {
+  padding-left: 0;
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height var(--transition-base);
+}
+
+.submenu.active {
+  max-height: 500px;
+}
+
+.submenu li {
+  padding: var(--spacing-3);
+  cursor: pointer;
+  border-radius: var(--radius-md);
+  transition: background-color var(--transition-fast);
+  margin-top: var(--spacing-1);
+  font-size: var(--font-size-base);
+  background-color: var(--color-dark-medium);
+  margin-left: 1.5rem;
+}
+
+.submenu li:hover {
+  background-color: var(--color-primary-dark);
+}
+
+.submenu li.active {
+  background-color: var(--color-primary);
+}
+
+/* 徽章 */
+.badge {
+  color: var(--color-danger);
+  font-weight: bold;
+  margin-left: 5px;
+}
+
+.badge.hidden {
+  display: none;
+}
+
+/* ----------------------------------------
+   状态提示
+   ---------------------------------------- */
+.loading, 
+.error {
+  text-align: center;
+  padding: var(--spacing-8);
+}
+
+.loading {
+  color: var(--color-primary);
+}
+
+.error {
+  color: var(--color-danger);
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* 结果计数 */
+.result-count {
+  color: var(--color-danger-soft);
+  font-weight: bold;
+  font-size: var(--font-size-lg);
+  margin-bottom: 10px;
+}

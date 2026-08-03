@@ -1,0 +1,84 @@
+/* ============================================
+   设计令牌 - Design Tokens
+   从专利案件管理系统提取
+   ============================================ */
+
+:root {
+  /* 主色调 - 蓝色系 */
+  --color-primary: #3498db;
+  --color-primary-dark: #2980b9;
+  --color-primary-light: #5dade2;
+  
+  /* 辅助色 */
+  --color-secondary: #9b59b6;      /* 紫色 */
+  --color-secondary-dark: #8e44ad;
+  --color-success: #27ae60;        /* 绿色 */
+  --color-success-dark: #229954;
+  --color-warning: #f39c12;        /* 橙色 */
+  --color-warning-dark: #e67e22;
+  --color-danger: #e74c3c;         /* 红色 */
+  --color-danger-soft: #c62828;    /* 柔和红 */
+  
+  /* 中性色 */
+  --color-dark: #2c3e50;           /* 深蓝灰 - 头部/一级菜单 */
+  --color-dark-medium: #34495e;    /* 中蓝灰 - 侧边栏/二级菜单背景 */
+  --color-gray: #95a5a6;           /* 浅灰 - 禁用/次要按钮 */
+  --color-gray-dark: #7f8c8d;
+  --color-light: #ecf0f1;          /* 近白 - 菜单文字 */
+  
+  /* 背景色 */
+  --color-bg-body: #f5f5f5;
+  --color-bg-white: #ffffff;
+  --color-bg-hover: #f8f9fa;
+  --color-bg-alt: #f2f2f2;
+  
+  /* 文字色 */
+  --color-text-primary: #333333;
+  --color-text-secondary: #555555;
+  --color-text-muted: #aaaaaa;
+  --color-text-white: #ffffff;
+  
+  /* 边框与阴影 */
+  --color-border: #dddddd;
+  --color-border-light: #eeeeee;
+  --shadow-sm: 0 2px 5px rgba(0,0,0,0.1);
+  --shadow-md: 0 2px 10px rgba(0,0,0,0.1);
+  --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.1);
+  
+  /* 字体 */
+  --font-family-base: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  --font-size-xs: 0.7rem;
+  --font-size-sm: 0.8rem;
+  --font-size-base: 0.9rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.1rem;
+  --font-size-xl: 1.2rem;
+  --font-size-2xl: 1.5rem;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --line-height-base: 1.6;
+  
+  /* 间距 */
+  --spacing-1: 0.25rem;   /* 4px */
+  --spacing-2: 0.5rem;    /* 8px */
+  --spacing-3: 0.6rem;    /* ~10px */
+  --spacing-4: 0.7rem;    /* ~11px */
+  --spacing-5: 1rem;      /* 16px */
+  --spacing-6: 1.5rem;    /* 24px */
+  --spacing-8: 2rem;      /* 32px */
+  
+  /* 圆角 */
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 8px;
+  
+  /* 布局尺寸 */
+  --sidebar-width: 250px;
+  --sidebar-min-width: 200px;
+  --header-height: auto;
+  
+  /* 过渡 */
+  --transition-fast: 0.3s;
+  --transition-base: 0.3s ease-out;
+}

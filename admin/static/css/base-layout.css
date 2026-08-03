@@ -1,0 +1,81 @@
+/* ============================================
+   基础重置与布局
+   ============================================ */
+
+/* 全局重置 */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: var(--font-family-base);
+  background-color: var(--color-bg-body);
+  color: var(--color-text-primary);
+  line-height: var(--line-height-base);
+}
+
+/* 容器布局 */
+.container {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+/* 头部样式 */
+.header {
+  background-color: var(--color-dark);
+  color: var(--color-text-white);
+  padding: var(--spacing-5);
+  text-align: center;
+  box-shadow: var(--shadow-sm);
+}
+
+.header h1 {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* 主要内容区域 */
+.main-content {
+  display: flex;
+  flex: 1;
+  flex-direction: row;
+}
+
+/* 侧边栏菜单 */
+.menu {
+  background-color: var(--color-dark-medium);
+  color: var(--color-text-white);
+  padding: var(--spacing-5);
+  width: var(--sidebar-width);
+  min-width: var(--sidebar-min-width);
+  height: 100vh;
+  position: fixed;
+  top: 0;
+  left: 0;
+  overflow-y: auto;
+  z-index: 100;
+}
+
+/* 内容区域 */
+.content {
+  margin-left: var(--sidebar-width);
+  flex: 1;
+  padding: var(--spacing-5);
+  overflow: auto;
+}
+
+/* 页面头部 */
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--spacing-5);
+}
+
+.page-header h2 {
+  margin: 0;
+  color: var(--color-dark);
+}

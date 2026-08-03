@@ -2,6 +2,20 @@
 
 所有项目变更都将在此文件中记录。
 
+## [1.2.2] - 2026-08-03
+
+### 功能优化
+
+- 引入统一设计系统样式 `E:\00.AIGC\95-unification-css`
+  - 复制以下文件到 `admin/static/css/`：
+    - `design-tokens.css` - 设计令牌（CSS 变量）
+    - `base-layout.css` - 基础布局
+    - `components.css` - 组件库
+    - `responsive.css` - 响应式
+  - `index.html` 按统一规范顺序注入 CSS：design-tokens → base-layout → components → responsive → admin.css → bootstrap.min.css
+  - `admin.css` 改造为引用 design-tokens 的 CSS 变量（`--color-primary` 等），去除硬编码颜色和字体
+  - 顶部导航条应用设计系统的深色主色 `var(--color-dark)`
+
 ## [1.2.1] - 2026-08-03
 
 ### Bug 修复

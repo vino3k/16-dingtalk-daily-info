@@ -1,0 +1,101 @@
+/* ============================================
+   响应式设计
+   ============================================ */
+
+/* 平板及以上 */
+@media (min-width: 768px) {
+  .header h1 {
+    font-size: 2rem;
+  }
+  
+  .menu h2 {
+    font-size: 1.5rem;
+  }
+  
+  .menu-title {
+    font-size: 1.2rem;
+  }
+  
+  .submenu li {
+    font-size: 1rem;
+  }
+  
+  .data-table th,
+  .data-table td {
+    padding: 15px 20px;
+  }
+}
+
+/* 移动端适配 */
+@media (max-width: 767px) {
+  .header {
+    padding: var(--spacing-2);
+  }
+  
+  .header h1 {
+    font-size: 1.2rem;
+  }
+  
+  .menu, 
+  .content {
+    padding: var(--spacing-2);
+  }
+  
+  .table-container {
+    border-radius: 0;
+  }
+  
+  .data-table {
+    font-size: var(--font-size-sm);
+  }
+  
+  .data-table th,
+  .data-table td {
+    padding: 8px 5px;
+  }
+  
+  .btn {
+    width: 100%;
+    margin-bottom: 5px;
+  }
+  
+  .btn-sm {
+    width: auto;
+    min-width: 40px;
+    margin: 2px auto;
+  }
+  
+  .modal-content {
+    margin: 20% auto;
+    width: 95%;
+  }
+  
+  .menu-title {
+    font-size: 1rem;
+  }
+  
+  .submenu li {
+    font-size: 0.9rem;
+  }
+  
+  .page-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  
+  .page-header h2 {
+    margin-bottom: 10px;
+  }
+  
+  /* 移动端菜单变为顶部导航 */
+  .menu {
+    position: relative;
+    width: 100%;
+    height: auto;
+    z-index: auto;
+  }
+  
+  .content {
+    margin-left: 0;
+  }
+}

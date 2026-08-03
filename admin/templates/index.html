@@ -8,6 +8,9 @@
         // 用 JS 动态注入静态资源（CSS/JS），使用绝对路径，完全绕开 <base> 和 HTML 相对路径解析规范
         // 反代访问 /16-dingtalk-daily-info/ 时 → 加载 /16-dingtalk-daily-info/static/...
         // 直连 / 时 → 加载 /static/...
+        // CSS 加载顺序参考 E:\00.AIGC\95-unification-css\HTML引入顺序说明.md：
+        //   design-tokens → base-layout → components → responsive → admin.css
+        //   bootstrap.min.css 放在最后，覆盖组件库的全局重置以保留 Bootstrap 的标签页/模态框 JS 行为
         (function() {
             var path = window.location.pathname;
             var match = path.match(/^(\/[^\/]+\/)/);
@@ -16,18 +19,23 @@
                 prefix += '/';
             }
 
-            // 注入 CSS
-            var css1 = document.createElement('link');
-            css1.rel = 'stylesheet';
-            css1.href = prefix + 'static/css/bootstrap.min.css';
-            document.head.appendChild(css1);
+            // 注入设计系统 CSS（按统一规范顺序）
+            var cssFiles = [
+                'css/design-tokens.css',
+                'css/base-layout.css',
+                'css/components.css',
+                'css/responsive.css',
+                'css/admin.css',
+                'css/bootstrap.min.css'
+            ];
+            cssFiles.forEach(function(rel) {
+                var link = document.createElement('link');
+                link.rel = 'stylesheet';
+                link.href = prefix + 'static/' + rel;
+                document.head.appendChild(link);
+            });
 
-            var css2 = document.createElement('link');
-            css2.rel = 'stylesheet';
-            css2.href = prefix + 'static/css/admin.css';
-            document.head.appendChild(css2);
-
-            // 把 prefix 暴露给 admin.js 使用（与 admin.js 内的 API_BASE 推断保持一致）
+            // 把 prefix 暴露给 admin.js 使用
             window.__APP_PREFIX__ = prefix;
         })();
     </script>
