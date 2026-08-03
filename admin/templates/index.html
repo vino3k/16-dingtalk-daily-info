@@ -4,8 +4,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>知识产权资讯爬虫 - 管理后台</title>
-    <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
-    <link href="{{ url_for('static', filename='css/admin.css') }}" rel="stylesheet">
+    <script>
+        // 自动检测路径前缀，适配 nginx 反向代理（不依赖 ProxyFix / X-Forwarded-Prefix）
+        // 访问 /16-dingtalk-daily-info/ 时 base=/16-dingtalk-daily-info/
+        // 直接访问 / 时 base=/
+        (function() {
+            var path = window.location.pathname;
+            var match = path.match(/^(\/[^\/]+\/)/);
+            document.write('<base href="' + (match ? match[1] : '/') + '">');
+        })();
+    </script>
+    <link href="static/css/bootstrap.min.css" rel="stylesheet">
+    <link href="static/css/admin.css" rel="stylesheet">
 </head>
 <body>
     <nav class="navbar navbar-dark bg-dark">
@@ -137,7 +147,7 @@
         </div>
     </div>
 
-    <script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+    <script src="static/js/bootstrap.bundle.min.js"></script>
+    <script src="static/js/admin.js"></script>
 </body>
 </html>

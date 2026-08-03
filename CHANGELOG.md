@@ -2,6 +2,18 @@
 
 所有项目变更都将在此文件中记录。
 
+## [1.2.1] - 2026-08-03
+
+### Bug 修复
+
+- 修复管理后台通过 nginx 反向代理访问时静态资源 404 导致样式错乱的问题
+  - 现象：访问 `http://<host>/16-dingtalk-daily-info/` 时页面能打开但 CSS/JS 全部 404，样式错乱
+  - 原因：`index.html` 使用 `{{ url_for('static', ...) }}` 生成静态资源 URL，依赖 ProxyFix 的 `X-Forwarded-Prefix` 头注入前缀；当 nginx 未发送该头或 ProxyFix 未生效时，生成路径为 `/static/...`（缺失 `/16-dingtalk-daily-info/` 前缀），导致 404
+  - 修复：在 `<head>` 中用内联 JS 从 `window.location.pathname` 自动推断路径前缀并写入 `<base>` 标签，静态资源改为相对路径加载；与 `admin.js` 中已有的 `API_BASE` 推断逻辑保持一致，不再依赖 ProxyFix
+  - 兼容场景：
+    - 反代访问 `http://<host>/16-dingtalk-daily-info/` → base=`/16-dingtalk-daily-info/`
+    - 直连访问 `http://<host>:8080/` → base=`/`
+
 ## [1.2.0] - 2026-08-03
 
 ### 新增功能
