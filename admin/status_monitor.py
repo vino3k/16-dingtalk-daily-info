@@ -44,16 +44,45 @@ class StatusMonitor:
         return os.path.exists('/app')  # 在容器内的标志
 
     def _check_scheduler(self) -> bool:
-        """检查调度器进程是否运行"""
+        """检查调度器进程是否运行
+
+        调度器现在作为后台线程运行在 admin/app.py 进程中。
+        我们通过以下方式判断：
+        1. 检查最近一次爬取时间（如果 30 分钟内有爬取，说明调度器在工作）
+        2. 检查日志文件最近修改时间
+        """
         try:
-            import psutil
-            for proc in psutil.process_iter(['name', 'cmdline']):
-                cmdline = proc.info.get('cmdline') or []
-                if any('schedule_task_simple' in c for c in cmdline):
-                    return True
+            # 方法 1: 通过最近爬取时间判断
+            last_crawl = self._get_last_crawl_time()
+            if last_crawl:
+                try:
+                    from datetime import datetime, timedelta
+                    # 解析 "2026-08-03 18:04:19" 格式
+                    crawl_time = datetime.strptime(last_crawl, '%Y-%m-%d %H:%M:%S')
+                    now = datetime.now()
+                    # 如果 30 分钟内有爬取，认为调度器在运行
+                    if (now - crawl_time).total_seconds() < 1800:
+                        return True
+                except (ValueError, ImportError):
+                    pass
+
+            # 方法 2: 通过日志文件最近修改时间
+            log_files = [
+                '/app/logs/schedule_task.log',
+                '/app/logs/scraper.log',
+            ]
+            for log_file in log_files:
+                if os.path.exists(log_file):
+                    import time
+                    mtime = os.path.getmtime(log_file)
+                    # 10 分钟内有更新，认为在运行
+                    if (time.time() - mtime) < 600:
+                        return True
+
             return False
-        except ImportError:
-            return True  # 没有 psutil 时假设运行中
+        except Exception:
+            # 检测失败时保守返回 True（避免误报）
+            return True
 
     def _get_last_crawl_time(self) -> str:
         """获取最近一次爬取时间"""
