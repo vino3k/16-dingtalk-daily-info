@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 from admin.config_editor import ConfigEditor
 from admin.site_tester import SiteTester
 from admin.crawler_runner import CrawlerRunner
+from admin.status_monitor import StatusMonitor
 
 
 @pytest.fixture
@@ -132,3 +133,20 @@ def test_get_task_status_not_found():
     runner = CrawlerRunner()
     status = runner.get_task_status("non_existent_task")
     assert status['status'] == 'not_found'
+
+
+def test_status_monitor_init():
+    """测试状态监控器初始化"""
+    monitor = StatusMonitor()
+    assert monitor.project_root is not None
+    assert monitor.new_data_dir is not None
+
+
+def test_list_articles_empty():
+    """测试空目录的文章列表"""
+    monitor = StatusMonitor()
+    # 使用一个肯定为空的目录
+    monitor.new_data_dir = os.path.join(tempfile.gettempdir(), 'empty_dir_for_test')
+    os.makedirs(monitor.new_data_dir, exist_ok=True)
+    articles = monitor.list_recent_articles(limit=10)
+    assert isinstance(articles, list)
