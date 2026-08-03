@@ -5,19 +5,32 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>知识产权资讯爬虫 - 管理后台</title>
     <script>
-        // 自动检测路径前缀，适配 nginx 反向代理（不依赖 ProxyFix / X-Forwarded-Prefix）
-        // 关键：base 末尾不要带斜杠，否则相对路径 static/css/... 会被解析为 /static/css/...
-        // 访问 /16-dingtalk-daily-info/ 时 base=/16-dingtalk-daily-info，相对路径 static/css/x.css → /16-dingtalk-daily-info/static/css/x.css
-        // 直接访问 / 时 base=""，相对路径 static/css/x.css → /static/css/x.css
+        // 用 JS 动态注入静态资源（CSS/JS），使用绝对路径，完全绕开 <base> 和 HTML 相对路径解析规范
+        // 反代访问 /16-dingtalk-daily-info/ 时 → 加载 /16-dingtalk-daily-info/static/...
+        // 直连 / 时 → 加载 /static/...
         (function() {
             var path = window.location.pathname;
             var match = path.match(/^(\/[^\/]+\/)/);
-            var baseHref = match ? match[1].replace(/\/$/, '') : '';
-            document.write('<base href="' + baseHref + '">');
+            var prefix = match ? match[1] : '/';
+            if (prefix !== '/' && prefix.charAt(prefix.length - 1) !== '/') {
+                prefix += '/';
+            }
+
+            // 注入 CSS
+            var css1 = document.createElement('link');
+            css1.rel = 'stylesheet';
+            css1.href = prefix + 'static/css/bootstrap.min.css';
+            document.head.appendChild(css1);
+
+            var css2 = document.createElement('link');
+            css2.rel = 'stylesheet';
+            css2.href = prefix + 'static/css/admin.css';
+            document.head.appendChild(css2);
+
+            // 把 prefix 暴露给 admin.js 使用（与 admin.js 内的 API_BASE 推断保持一致）
+            window.__APP_PREFIX__ = prefix;
         })();
     </script>
-    <link href="static/css/bootstrap.min.css" rel="stylesheet">
-    <link href="static/css/admin.css" rel="stylesheet">
 </head>
 <body>
     <nav class="navbar navbar-dark bg-dark">
@@ -149,7 +162,18 @@
         </div>
     </div>
 
-    <script src="static/js/bootstrap.bundle.min.js"></script>
-    <script src="static/js/admin.js"></script>
+    <script>
+        // 动态注入 JS（绝对路径，不依赖 <base> 解析）
+        (function() {
+            var prefix = window.__APP_PREFIX__ || '/';
+            var js1 = document.createElement('script');
+            js1.src = prefix + 'static/js/bootstrap.bundle.min.js';
+            document.body.appendChild(js1);
+
+            var js2 = document.createElement('script');
+            js2.src = prefix + 'static/js/admin.js';
+            document.body.appendChild(js2);
+        })();
+    </script>
 </body>
 </html>

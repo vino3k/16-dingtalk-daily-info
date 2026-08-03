@@ -7,8 +7,9 @@
 ### Bug 修复
 
 - 修复管理后台通过 nginx 反向代理访问时样式错乱的问题
-  - v1.2.1 首次尝试：在 `<head>` 中用内联 JS 写 `<base href="/16-dingtalk-daily-info/">`（带末尾斜杠），但 HTML 规范下，base 末尾的 `/` 会让相对路径 `static/css/x.css` 被解析为 `http://host/static/css/x.css`（base 的最后一段路径 `16-dingtalk-daily-info` 被 `static` 替换），仍返回 404
-  - 修正：base 末尾不写斜杠，写为 `href="/16-dingtalk-daily-info"`，相对路径 `static/css/x.css` 才会正确解析为 `/16-dingtalk-daily-info/static/css/x.css`
+  - v1.2.1 第一次尝试：用 `<base href="...">` + 相对路径，但 `<base>` 的路径解析在带/不带末尾斜杠时行为不一致，且依赖浏览器对相对 URL 的处理，跨浏览器/不同 nginx 配置下行为不可控
+  - 第二次尝试：去掉 base 末尾斜杠，但仍依赖 HTML 相对路径解析规则
+  - 最终方案：彻底放弃 `<base>` 标签，改用 JS 在 `<head>` 中根据 `window.location.pathname` 推断路径前缀，然后 `document.createElement('link>/<script>')` 动态注入 CSS/JS，使用**绝对路径**（如 `/16-dingtalk-daily-info/static/css/bootstrap.min.css`），完全不依赖 HTML 相对路径解析规范，跨浏览器行为一致
 
 ## [1.2.0] - 2026-08-03
 
