@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 from admin.config_editor import ConfigEditor
 from admin.site_tester import SiteTester
+from admin.crawler_runner import CrawlerRunner
 
 
 @pytest.fixture
@@ -117,3 +118,17 @@ def test_classify_page_dynamic():
     result = tester.classify_page(html)
     assert result['is_simple_page'] is False
     assert result['is_dynamic'] is True
+
+
+def test_crawler_runner_init():
+    """测试爬虫运行器初始化"""
+    runner = CrawlerRunner()
+    assert runner.logs_dir is not None
+    assert runner.project_root is not None
+
+
+def test_get_task_status_not_found():
+    """测试获取不存在的任务状态"""
+    runner = CrawlerRunner()
+    status = runner.get_task_status("non_existent_task")
+    assert status['status'] == 'not_found'
