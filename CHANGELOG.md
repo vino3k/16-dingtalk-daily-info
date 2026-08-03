@@ -6,13 +6,9 @@
 
 ### Bug 修复
 
-- 修复管理后台通过 nginx 反向代理访问时静态资源 404 导致样式错乱的问题
-  - 现象：访问 `http://<host>/16-dingtalk-daily-info/` 时页面能打开但 CSS/JS 全部 404，样式错乱
-  - 原因：`index.html` 使用 `{{ url_for('static', ...) }}` 生成静态资源 URL，依赖 ProxyFix 的 `X-Forwarded-Prefix` 头注入前缀；当 nginx 未发送该头或 ProxyFix 未生效时，生成路径为 `/static/...`（缺失 `/16-dingtalk-daily-info/` 前缀），导致 404
-  - 修复：在 `<head>` 中用内联 JS 从 `window.location.pathname` 自动推断路径前缀并写入 `<base>` 标签，静态资源改为相对路径加载；与 `admin.js` 中已有的 `API_BASE` 推断逻辑保持一致，不再依赖 ProxyFix
-  - 兼容场景：
-    - 反代访问 `http://<host>/16-dingtalk-daily-info/` → base=`/16-dingtalk-daily-info/`
-    - 直连访问 `http://<host>:8080/` → base=`/`
+- 修复管理后台通过 nginx 反向代理访问时样式错乱的问题
+  - v1.2.1 首次尝试：在 `<head>` 中用内联 JS 写 `<base href="/16-dingtalk-daily-info/">`（带末尾斜杠），但 HTML 规范下，base 末尾的 `/` 会让相对路径 `static/css/x.css` 被解析为 `http://host/static/css/x.css`（base 的最后一段路径 `16-dingtalk-daily-info` 被 `static` 替换），仍返回 404
+  - 修正：base 末尾不写斜杠，写为 `href="/16-dingtalk-daily-info"`，相对路径 `static/css/x.css` 才会正确解析为 `/16-dingtalk-daily-info/static/css/x.css`
 
 ## [1.2.0] - 2026-08-03
 
