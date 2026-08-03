@@ -1,5 +1,14 @@
 // 管理后台前端逻辑
-const API_BASE = '';
+// 自动检测当前 URL 的路径前缀（适配 nginx 反向代理）
+// 例如：浏览器 URL = http://host/16-dingtalk-daily-info/
+//       API_BASE = '/16-dingtalk-daily-info'
+//       api('/api/sites') → fetch('/16-dingtalk-daily-info/api/sites')
+const API_BASE = (() => {
+    const path = window.location.pathname;
+    // 查找 /admin/、/xx-dingtalk-daily-info/ 等应用前缀
+    const match = path.match(/^(\/[^\/]+\/)/);
+    return match ? match[1].replace(/\/$/, '') : '';
+})();
 
 // ===== 通用工具 =====
 async function api(path, options = {}) {

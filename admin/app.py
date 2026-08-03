@@ -11,6 +11,7 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, PROJECT_ROOT)
 
 from flask import Flask
+from werkzeug.middleware.proxy_fix import ProxyFix
 from config_loader import init_config, get_config
 
 # 初始化配置
@@ -23,6 +24,19 @@ app = Flask(
     __name__,
     template_folder=os.path.join(os.path.dirname(__file__), 'templates'),
     static_folder=os.path.join(os.path.dirname(__file__), 'static')
+)
+
+# 支持 nginx 反向代理（自动识别 X-Forwarded-* 头）
+# x_for=1: 处理 X-Forwarded-For
+# x_proto=1: 处理 X-Forwarded-Proto
+# x_host=1: 处理 X-Forwarded-Host
+# x_prefix=1: 处理 X-Forwarded-Prefix（关键：让 url_for 加上前缀）
+app.wsgi_app = ProxyFix(
+    app.wsgi_app,
+    x_for=1,
+    x_proto=1,
+    x_host=1,
+    x_prefix=1
 )
 
 # 注册蓝图
