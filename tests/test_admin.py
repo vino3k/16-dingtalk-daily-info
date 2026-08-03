@@ -8,6 +8,7 @@ import shutil
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 from admin.config_editor import ConfigEditor
+from admin.site_tester import SiteTester
 
 
 @pytest.fixture
@@ -67,3 +68,52 @@ def test_get_sites(temp_config):
     sites = editor.get_sites()
     assert "test_site" in sites
     assert sites["test_site"]["name"] == "Test Site"
+
+
+def test_validate_url_invalid():
+    """测试无效 URL 验证"""
+    tester = SiteTester()
+    assert tester.validate_url("not_a_url") is False
+    assert tester.validate_url("ftp://example.com") is False
+    assert tester.validate_url("https://example.com") is True
+    assert tester.validate_url("http://example.com/path") is True
+
+
+def test_classify_page_static():
+    """测试静态页面识别"""
+    tester = SiteTester()
+    html = '''
+    <html>
+    <head><title>新闻列表</title></head>
+    <body>
+        <a href="/article/1">文章1</a>
+        <a href="/article/2">文章2</a>
+        <a href="/article/3">文章3</a>
+        <a href="/article/4">文章4</a>
+        <a href="/article/5">文章5</a>
+    </body>
+    </html>
+    '''
+    result = tester.classify_page(html)
+    assert result['is_simple_page'] is True
+    assert result['link_count'] >= 5
+    assert result['is_dynamic'] is False
+
+
+def test_classify_page_dynamic():
+    """测试动态页面识别"""
+    tester = SiteTester()
+    html = '''
+    <html>
+    <head>
+        <title>JS加载页面</title>
+        <script src="app.js"></script>
+    </head>
+    <body>
+        <div id="content"></div>
+    </body>
+    </html>
+    '''
+    result = tester.classify_page(html)
+    assert result['is_simple_page'] is False
+    assert result['is_dynamic'] is True
