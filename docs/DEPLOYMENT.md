@@ -264,7 +264,7 @@ diff /tmp/new_version/docker-compose.yml /data/16-dingtalk-daily-info/docker-com
 nano /data/16-dingtalk-daily-info/docker-compose.yml
 ```
 
-**合并后的完整配置**（保留服务器外部网络，添加 8080 端口）：
+**合并后的完整配置**（保留服务器外部网络，**不暴露 8080 端口**）：
 
 ```yaml
 networks:
@@ -278,9 +278,11 @@ services:
     networks:
       - biz-net
 
-    # 端口映射（新增：管理后台）
-    ports:
-      - "8080:8080"
+    # 端口映射（通过 nginx 反代访问，不直接暴露端口）
+    # 访问路径示例: http://<nginx-host>/16-dingtalk-daily-info/
+    # nginx 配置见 "Nginx 反向代理配置" 章节
+    # ports:
+    #   - "8080:8080"
 
     # 环境变量配置
     env_file:
@@ -304,7 +306,7 @@ services:
 
 **关键点**：
 - ✅ 保留 `networks: biz-net`（服务器已有外部网络）
-- ✅ 添加 `ports: "8080:8080"`（管理后台）
+- ✅ **不暴露 8080 端口**（通过 nginx 反代访问）
 - ✅ 保留所有 `volumes`（数据持久化）
 - ✅ 保留 `env_file: .env`（环境变量）
 
@@ -384,12 +386,14 @@ docker compose up -d
 docker compose ps
 ```
 
-**预期输出**：
+**预期输出**（容器内 Flask 监听 8080，但不映射到宿主机）：
 
 ```
 NAME                      STATUS              PORTS
-16-dingtalk-daily-info    Up 10 seconds       0.0.0.0:8080->8080/tcp
+16-dingtalk-daily-info    Up 10 seconds
 ```
+
+> 注：因使用 nginx 反代，容器**不暴露端口**到宿主机。所有外部访问通过 nginx 转发。
 
 ### Step 9: 验证部署
 
@@ -410,29 +414,29 @@ docker logs --tail 50 16-dingtalk-daily-info
 ```
 
 ```bash
-# 9.3 验证端口监听
-ss -tlnp | grep 8080
+# 9.3 验证容器内 Flask 监听（通过 docker exec 进入容器查看）
+docker exec 16-dingtalk-daily-info ss -tlnp | grep 8080
 ```
 
 **预期输出**：
 
 ```
-LISTEN  0  128  0.0.0.0:8080  0.0.0.0:*  users:(("docker-proxy",pid=...))
+LISTEN  0  128  0.0.0.0:8080  0.0.0.0:*  users:(("python",pid=...))
 ```
 
 ```bash
-# 9.4 从服务器内部测试 API
+# 9.4 从容器内部测试 API（绕过 nginx）
 echo "=== 测试 1: 服务状态 ==="
-curl -s http://localhost:8080/api/status
+docker exec 16-dingtalk-daily-info curl -s http://localhost:8080/api/status
 
 echo -e "\n=== 测试 2: 网站列表 ==="
-curl -s http://localhost:8080/api/sites | head -c 200
+docker exec 16-dingtalk-daily-info curl -s http://localhost:8080/api/sites | head -c 200
 
 echo -e "\n\n=== 测试 3: 白名单 ==="
-curl -s http://localhost:8080/api/whitelist | head -c 200
+docker exec 16-dingtalk-daily-info curl -s http://localhost:8080/api/whitelist | head -c 200
 
 echo -e "\n\n=== 测试 4: 时间范围 ==="
-curl -s http://localhost:8080/api/time-range
+docker exec 16-dingtalk-daily-info curl -s http://localhost:8080/api/time-range
 ```
 
 **预期返回**：
@@ -480,30 +484,88 @@ echo -e "\n=== 爬虫调度日志 ==="
 docker exec 16-dingtalk-daily-info tail -20 /app/logs/schedule_task.log 2>/dev/null
 ```
 
-### Step 11: 配置防火墙
+### Step 11: 配置 Nginx 反向代理
 
-如服务器有防火墙，需开放 8080 端口给内网：
+⚠️ **重要**：本项目使用 nginx 反代统一管理所有 Web 服务，**不直接暴露 8080 端口**。
 
-**firewalld**（CentOS/RHEL）：
+#### 11.1 确认 nginx 容器在 `biz-net` 网络中
 
 ```bash
-sudo firewall-cmd --permanent --add-port=8080/tcp
+# 在 nginx 服务器上执行
+docker network inspect biz-net | grep -A 5 nginx
+```
+
+如 nginx 容器未加入 `biz-net` 网络：
+
+```bash
+docker network connect biz-net <nginx-container-name>
+```
+
+#### 11.2 修改 nginx 配置文件
+
+在 nginx 配置文件（如 `/data/program/nginx/conf/default.conf`）的 `server` 块中添加：
+
+```nginx
+# 知识产权资讯爬虫 - 管理后台
+location /16-dingtalk-daily-info/ {
+    proxy_pass http://16-dingtalk-daily-info:8080/;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Prefix /16-dingtalk-daily-info;
+    
+    proxy_connect_timeout 60s;
+    proxy_read_timeout 300s;
+}
+```
+
+**配置说明**：
+
+| 配置项 | 作用 |
+|--------|------|
+| `location /16-dingtalk-daily-info/` | URL 路径前缀 |
+| `proxy_pass http://16-dingtalk-daily-info:8080/;` | 反代到 Flask 容器（末尾 `/` 用于剥离路径前缀） |
+| `proxy_set_header X-Forwarded-Prefix` | 告知 Flask 当前请求的路径前缀 |
+
+#### 11.3 重载 nginx 配置
+
+```bash
+# 测试配置语法
+docker exec <nginx-container> nginx -t
+
+# 重载配置
+docker exec <nginx-container> nginx -s reload
+
+# 或重启 nginx 容器
+docker restart <nginx-container>
+```
+
+#### 11.4 验证反代
+
+```bash
+# 从服务器内部测试
+curl -I http://localhost/16-dingtalk-daily-info/
+
+# 预期响应：HTTP/1.1 200 OK
+
+# 测试 API
+curl -s http://localhost/16-dingtalk-daily-info/api/status
+
+# 预期响应：{"data":{...},"success":true}
+```
+
+#### 11.5 防火墙（可选）
+
+如服务器有外部防火墙，确保 nginx 监听的 80 端口可访问：
+
+```bash
+# firewalld
+sudo firewall-cmd --permanent --add-port=80/tcp
 sudo firewall-cmd --reload
-sudo firewall-cmd --list-ports
-```
 
-**ufw**（Ubuntu）：
-
-```bash
-sudo ufw allow from 192.168.0.0/16 to any port 8080
-sudo ufw status
-```
-
-**iptables**（通用）：
-
-```bash
-sudo iptables -A INPUT -p tcp --dport 8080 -s 192.168.0.0/16 -j ACCEPT
-sudo iptables-save | sudo tee /etc/iptables.rules
+# ufw
+sudo ufw allow 80/tcp
 ```
 
 ### Step 12: 通知用户
@@ -514,8 +576,8 @@ sudo iptables-save | sudo tee /etc/iptables.rules
 【系统通知】知识产权资讯爬虫已升级到 v1.2.0
 
 ✨ 新增功能：
-- Web 管理后台（内网访问）
-- 访问地址: http://192.168.2.27:8080
+- Web 管理后台（通过 nginx 反代访问）
+- 访问地址: http://192.168.2.27/16-dingtalk-daily-info/
 - 功能：网站管理、URL测试、白名单、时间范围、立即执行、状态监控、爬取结果
 
 ⚠️ 注意事项：
@@ -528,15 +590,40 @@ sudo iptables-save | sudo tee /etc/iptables.rules
 
 ## 四、访问管理后台
 
-### 4.1 内网访问
+### 4.1 通过 nginx 反代访问
 
-在**内网任意一台电脑**上打开浏览器：
+部署完成后，在**内网任意一台电脑**上打开浏览器：
 
 ```
-http://192.168.2.27:8080
+http://192.168.2.27/16-dingtalk-daily-info/
 ```
 
-### 4.2 9 个功能
+**访问路径说明**：
+
+| 访问 URL | 实际后端 | 说明 |
+|---------|---------|------|
+| `http://192.168.2.27/16-dingtalk-daily-info/` | `http://16-dingtalk-daily-info:8080/` | nginx 剥离路径前缀后转发到 Flask |
+| `http://192.168.2.27/16-dingtalk-daily-info/api/sites` | `http://16-dingtalk-daily-info:8080/api/sites` | API 端点同理 |
+
+### 4.2 直接访问（不推荐，仅调试用）
+
+如需在服务器上直接调试，可绕过 nginx：
+
+```bash
+# SSH 隧道转发
+ssh -L 8080:16-dingtalk-daily-info:8080 vino@192.168.2.27
+
+# 浏览器访问
+# http://localhost:8080
+```
+
+或在容器内部直接访问：
+
+```bash
+docker exec 16-dingtalk-daily-info curl -s http://localhost:8080/api/status
+```
+
+### 4.3 9 个功能
 
 1. **网站管理** - 增删改查网站配置
 2. **URL 测试** - 验证网站可爬取性
@@ -548,11 +635,12 @@ http://192.168.2.27:8080
 8. **状态栏** - 顶部实时显示（每 30 秒刷新）
 9. **配置保存** - 修改自动备份 config.json
 
-### 4.3 首次访问提示
+### 4.4 首次访问提示
 
 - 首次加载需要 10-30 秒（包含 CDN 资源）
 - 如页面空白，按 F5 刷新
 - 状态栏显示"运行中"表示正常
+- 浏览器开发者工具 Network 面板可查看所有 API 请求
 
 ---
 
@@ -581,7 +669,7 @@ docker compose up -d --build
 # 5. 验证
 sleep 30
 docker ps
-curl -s http://localhost:8080/api/status
+docker exec 16-dingtalk-daily-info curl -s http://localhost:8080/api/status
 ```
 
 ### 5.2 完全回滚（含数据）
@@ -644,25 +732,29 @@ ssh-keyscan -H 192.168.2.27 >> ~/.ssh/known_hosts
 git push origin master
 ```
 
-### Q2: 8080 端口被占用
+### Q2: 容器内 8080 端口被占用
 
-**症状**：`bind: address already in use`
+**症状**：Flask 启动失败，日志显示 `bind: address already in use`
+
+**原因**：本项目不暴露宿主机端口，**仅在容器内部监听 8080**。如出现冲突，说明容器内其他进程占用了 8080。
 
 **解决**：
 
 ```bash
-# 查看占用进程
-sudo lsof -i :8080
-# 或
-sudo netstat -tlnp | grep 8080
+# 1. 进入容器查看占用
+docker exec 16-dingtalk-daily-info ss -tlnp | grep 8080
 
-# 方案 A: 停止占用进程
-sudo kill -9 <PID>
+# 2. 找到占用进程
+docker exec 16-dingtalk-daily-info ps aux | grep python
 
-# 方案 B: 改用其他端口
-nano docker-compose.yml
-# 修改为 "9080:8080"，然后 docker compose up -d
-# 访问地址变为 http://192.168.2.27:9080
+# 3. 如需修改 Flask 端口（如 8080 冲突），改 config.json：
+nano config.json
+# 修改:
+#   "admin": { "port": 9080 }
+# 然后重启容器
+docker compose restart
+
+# 同时更新 nginx 配置中的 proxy_pass 端口
 ```
 
 ### Q3: Flask 启动后立即退出
@@ -679,24 +771,36 @@ docker logs 16-dingtalk-daily-info
 # 1. config.json 格式错误 - 使用 python -m json.tool 验证
 # 2. admin 配置缺失 - 检查 config.json
 # 3. 依赖包未安装 - 重新 docker compose build --no-cache
-# 4. 端口冲突 - 见 Q2
+# 4. 容器内 8080 端口冲突 - 见 Q2
 ```
 
-### Q4: 容器启动但 8080 端口无法访问
+### Q4: 通过 nginx 无法访问管理后台
+
+**症状**：浏览器访问 `http://192.168.2.27/16-dingtalk-daily-info/` 出现 502/404/超时
 
 **解决**：
 
 ```bash
-# 1. 容器内测试
+# 1. 容器内先验证 Flask 是否正常（绕过 nginx）
 docker exec 16-dingtalk-daily-info curl -s http://localhost:8080/api/status
 
-# 2. 检查端口映射
-docker port 16-dingtalk-daily-info
+# 2. 检查 nginx 容器是否在 biz-net 网络中
+docker network inspect biz-net | grep -A 3 nginx
 
-# 3. 检查防火墙（见 Step 11）
+# 3. 如 nginx 容器不在该网络，连接：
+docker network connect biz-net <nginx-container-name>
 
-# 4. 检查宿主机监听
-ss -tlnp | grep 8080
+# 4. 验证 nginx 配置语法
+docker exec <nginx-container> nginx -t
+
+# 5. 重载 nginx
+docker exec <nginx-container> nginx -s reload
+
+# 6. 测试反代
+curl -I http://localhost/16-dingtalk-daily-info/
+
+# 7. 查看 nginx 错误日志
+docker exec <nginx-container> tail -50 /var/log/nginx/error.log
 ```
 
 ### Q5: 数据迁移后发现文件丢失
@@ -781,7 +885,7 @@ docker compose up -d
 - [ ] 远程 Git 仓库可访问
 - [ ] 服务器 SSH 可登录
 - [ ] 确认服务器有足够磁盘空间（≥ 5GB）
-- [ ] 确认 8080 端口未占用
+- [ ] 确认 nginx 服务器可访问，且 nginx 容器在 `biz-net` 网络中
 
 ### 7.2 部署中
 
@@ -790,18 +894,20 @@ docker compose up -d
 - [ ] tests/ 目录已复制
 - [ ] requirements.txt 已更新
 - [ ] Dockerfile CMD 已修改为 `admin/app.py`
-- [ ] docker-compose.yml 添加 8080 端口
+- [ ] docker-compose.yml **不暴露 8080 端口**（仅保留注释）
 - [ ] config.json 已添加 admin 配置节
-- [ ] 防火墙已开放 8080 端口
+- [ ] nginx 已添加 `location /16-dingtalk-daily-info/` 配置
+- [ ] nginx 配置重载成功
 
 ### 7.3 部署后
 
 - [ ] 容器状态为 `Up`
-- [ ] 8080 端口监听正常
-- [ ] `/api/status` 返回 200
-- [ ] `/api/whitelist` 返回域名列表
-- [ ] `/api/sites` 返回网站配置
-- [ ] 浏览器可访问 http://192.168.2.27:8080
+- [ ] 容器内 Flask 监听 8080 正常（`docker exec ... ss -tlnp | grep 8080`）
+- [ ] 容器内 `/api/status` 返回 200
+- [ ] 容器内 `/api/whitelist` 返回域名列表
+- [ ] 容器内 `/api/sites` 返回网站配置
+- [ ] nginx 访问 `http://192.168.2.27/16-dingtalk-daily-info/` 返回 200
+- [ ] 浏览器可访问 http://192.168.2.27/16-dingtalk-daily-info/
 - [ ] 00_new_data 数据完整
 - [ ] 01_old_data 数据完整
 - [ ] attachments 数据完整

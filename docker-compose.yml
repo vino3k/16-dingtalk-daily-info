@@ -9,9 +9,11 @@ services:
     networks:
       - biz-net
 
-    # 端口映射
-    ports:
-      - "8080:8080"
+    # 端口映射（通过 nginx 反代访问，不直接暴露端口）
+    # 访问路径示例: http://<nginx-host>/16-dingtalk-daily-info/
+    # nginx 配置见 docs/DEPLOYMENT.md "Nginx 反向代理配置" 章节
+    # ports:
+    #   - "8080:8080"
 
     # 环境变量配置
     env_file:
