@@ -8,7 +8,11 @@ services:
     container_name: 16-dingtalk-daily-info
     networks:
       - biz-net
-    
+
+    # 端口映射
+    ports:
+      - "8080:8080"
+
     # 环境变量配置
     env_file:
       - .env
