@@ -382,6 +382,36 @@
 
 ---
 
+### 13. admin - 管理后台配置
+
+```json
+{
+  "admin": {
+    "enabled": true,        // 是否启用管理后台
+    "host": "0.0.0.0",      // 监听地址
+    "port": 8080,           // 监听端口
+    "debug": false          // 是否开启调试模式
+  }
+}
+```
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|------|------|------|--------|------|
+| enabled | boolean | 否 | true | 是否启用 Web 管理后台 |
+| host | string | 否 | "0.0.0.0" | 监听地址，0.0.0.0 表示所有接口 |
+| port | integer | 否 | 8080 | 监听端口 |
+| debug | boolean | 否 | false | 是否开启 Flask 调试模式 |
+
+**说明：**
+- 管理后台基于 Flask 框架实现，与爬虫调度器在同一进程中运行
+- 启用后访问 `http://<host>:<port>` 即可使用 Web UI
+- 提供的核心功能：网站管理、URL 测试、白名单管理、时间范围配置、服务状态监控、立即执行爬取、爬取结果展示
+- `host` 设置为 `0.0.0.0` 时允许从其他机器访问；设置为 `127.0.0.1` 时仅本机可访问
+- 端口可自定义，但需确保 `docker-compose.yml` 中端口映射与之一致
+- 生产环境务必设置 `debug: false` 避免暴露调试信息
+
+---
+
 ## 环境变量覆盖
 
 以下配置可以通过 `.env` 文件或系统环境变量覆盖：
@@ -394,6 +424,9 @@
 | `MAX_TOTAL_ITEMS` | spider.max_total_items | integer | 50 | 全局最大条目数 |
 | `PDF_SERVER_URL` | ocr.server_url | string | "http://127.0.0.1:8000" | OCR服务地址 |
 | `REQUEST_TIMEOUT` | network.timeout.request | integer | 30 | HTTP请求超时 |
+| `ADMIN_ENABLED` | admin.enabled | boolean | true | 是否启用管理后台 |
+| `ADMIN_HOST` | admin.host | string | "0.0.0.0" | 管理后台监听地址 |
+| `ADMIN_PORT` | admin.port | integer | 8080 | 管理后台监听端口 |
 
 ---
 
@@ -469,4 +502,5 @@ export TIME_RANGE_HOURS=48
 
 | 版本 | 日期 | 变更内容 |
 |------|------|----------|
+| 1.2.0 | 2026-08-03 | 新增 admin 管理后台配置节（enabled/host/port/debug） |
 | 1.0.3 | 2026-07-29 | 初始版本，完成配置集中管理 |
