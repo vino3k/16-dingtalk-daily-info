@@ -108,6 +108,19 @@
                         <input type="number" class="form-input" id="timeRangeHours" min="1" max="168" value="24">
                     </div>
                     <button class="btn btn-primary" id="btnSaveTimeRange">保存时间范围</button>
+
+                    <h3 class="section-title">⏰ 每天定时执行时间</h3>
+                    <p class="text-muted">调度器每天在指定时间自动执行爬取并推送钉钉。修改后最多 10 分钟内生效。</p>
+                    <div class="form-group">
+                        <label class="form-label">执行时间：</label>
+                        <div style="display: flex; align-items: center; gap: var(--spacing-2); flex-wrap: wrap;">
+                            <input type="number" class="form-input" id="scheduleHour" min="0" max="23" value="10" style="width: 90px;">
+                            <span style="font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold);">:</span>
+                            <input type="number" class="form-input" id="scheduleMinute" min="0" max="59" value="0" style="width: 90px;">
+                            <span class="text-muted" style="font-size: var(--font-size-sm);">（24 小时制，0-23 / 0-59）</span>
+                        </div>
+                    </div>
+                    <button class="btn btn-primary" id="btnSaveSchedule">保存定时时间</button>
                 </section>
 
                 <!-- 立即执行 -->

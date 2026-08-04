@@ -160,3 +160,40 @@ class ConfigEditor:
             data['spider'] = {}
         data['spider']['allowed_domains'] = domains
         return self.save(data)
+
+    def get_schedule(self) -> Dict[str, Any]:
+        """获取定时执行配置
+
+        Returns:
+            dict: 包含 execution_hour、execution_minute、check_interval_seconds、cleanup_interval_hours
+        """
+        data = self.load()
+        schedule = data.get('schedule', {})
+        return {
+            'execution_hour': schedule.get('execution_hour', 10),
+            'execution_minute': schedule.get('execution_minute', 0),
+            'check_interval_seconds': schedule.get('check_interval_seconds', 600),
+            'cleanup_interval_hours': schedule.get('cleanup_interval_hours', 6)
+        }
+
+    def set_schedule(self, hour: int, minute: int) -> str:
+        """设置定时执行时间（小时+分钟）
+
+        Args:
+            hour: 0-23 之间的整数
+            minute: 0-59 之间的整数
+
+        Returns:
+            备份文件路径
+        """
+        if not isinstance(hour, int) or hour < 0 or hour > 23:
+            raise ValueError("hour 必须是 0-23 之间的整数")
+        if not isinstance(minute, int) or minute < 0 or minute > 59:
+            raise ValueError("minute 必须是 0-59 之间的整数")
+
+        data = self.load()
+        if 'schedule' not in data:
+            data['schedule'] = {}
+        data['schedule']['execution_hour'] = hour
+        data['schedule']['execution_minute'] = minute
+        return self.save(data)

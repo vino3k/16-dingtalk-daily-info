@@ -135,6 +135,35 @@ def set_time_range():
         return jsonify({'success': False, 'error': str(e)}), 400
 
 
+# ===== 定时执行时间 =====
+
+@bp.route('/api/schedule', methods=['GET'])
+def get_schedule():
+    """获取定时执行配置"""
+    try:
+        schedule = config_editor.get_schedule()
+        return jsonify({'success': True, 'data': schedule})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@bp.route('/api/schedule', methods=['POST'])
+def set_schedule():
+    """设置定时执行时间"""
+    try:
+        data = request.get_json()
+        hour = data.get('hour')
+        minute = data.get('minute')
+        if not isinstance(hour, int):
+            return jsonify({'success': False, 'error': 'hour 必须是整数'}), 400
+        if not isinstance(minute, int):
+            return jsonify({'success': False, 'error': 'minute 必须是整数'}), 400
+        backup = config_editor.set_schedule(hour, minute)
+        return jsonify({'success': True, 'backup': backup})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
+
+
 # ===== 服务状态 =====
 
 @bp.route('/api/status', methods=['GET'])

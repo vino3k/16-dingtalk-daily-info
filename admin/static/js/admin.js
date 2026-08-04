@@ -87,7 +87,10 @@ document.querySelectorAll('.menu-title').forEach(el => {
 async function onTabShow(targetId) {
     if (targetId === 'tabSites') await loadSites();
     else if (targetId === 'tabWhitelist') await loadWhitelist();
-    else if (targetId === 'tabTimeRange') await loadTimeRange();
+    else if (targetId === 'tabTimeRange') {
+        await loadTimeRange();
+        await loadSchedule();
+    }
     else if (targetId === 'tabCrawl') await refreshCrawlStatus();
     else if (targetId === 'tabStatus') await loadSystemStatus();
 }
@@ -349,6 +352,40 @@ async function saveTimeRange() {
     }
 }
 
+// ===== 定时执行时间 =====
+async function loadSchedule() {
+    const result = await api('/api/schedule');
+    if (result.success) {
+        const s = result.data;
+        document.getElementById('scheduleHour').value = s.execution_hour;
+        document.getElementById('scheduleMinute').value = s.execution_minute;
+    }
+}
+
+async function saveSchedule() {
+    const hour = parseInt(document.getElementById('scheduleHour').value);
+    const minute = parseInt(document.getElementById('scheduleMinute').value);
+    if (isNaN(hour) || hour < 0 || hour > 23) {
+        showToast('小时必须在 0-23 之间', 'warning');
+        return;
+    }
+    if (isNaN(minute) || minute < 0 || minute > 59) {
+        showToast('分钟必须在 0-59 之间', 'warning');
+        return;
+    }
+    const result = await api('/api/schedule', {
+        method: 'POST',
+        body: JSON.stringify({ hour, minute })
+    });
+    if (result.success) {
+        const hh = String(hour).padStart(2, '0');
+        const mm = String(minute).padStart(2, '0');
+        showToast('已设置每天 ' + hh + ':' + mm + ' 自动爬取', 'success');
+    } else {
+        showToast('保存失败: ' + result.error, 'error');
+    }
+}
+
 // ===== 立即执行 =====
 let currentTaskId = null;
 
@@ -456,6 +493,7 @@ document.getElementById('btnSaveSite').addEventListener('click', saveSite);
 document.getElementById('btnRunTest').addEventListener('click', runTest);
 document.getElementById('btnSaveWhitelist').addEventListener('click', saveWhitelist);
 document.getElementById('btnSaveTimeRange').addEventListener('click', saveTimeRange);
+document.getElementById('btnSaveSchedule').addEventListener('click', saveSchedule);
 document.getElementById('btnStartCrawl').addEventListener('click', startCrawl);
 document.getElementById('btnRefreshCrawl').addEventListener('click', refreshCrawlStatus);
 
