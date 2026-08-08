@@ -4,7 +4,9 @@ networks:
 
 services:
   16-dingtalk-daily-info:
-    build: ./code/16-dingtalk-daily-info
+    build:
+      context: .
+      dockerfile: Dockerfile
     container_name: 16-dingtalk-daily-info
     networks:
       - biz-net

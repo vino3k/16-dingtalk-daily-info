@@ -19,12 +19,24 @@ logs/
 # Docker 构建上下文（开发用，不提交）
 code/
 
+# Docker volume 宿主机目录（爬取结果快照，本地开发用，不提交）
+files/
+
 # 临时测试文件
 test_files/
 test_logs/
 test_logging.py
 check_directory.py
 test_extract_links.py
+
+# 临时调试脚本与截图
+check_header_visibility.py
+check_modal_render.py
+check_modal_visibility.py
+h1_pixel_check.png
+page_screenshot.png
+page_screenshot_header.png
+page_screenshot_viewport.png
 
 # 运行时数据
 00_new_data/
@@ -47,6 +59,7 @@ desktop.ini
 
 # 数据文件
 daily.json
+data/.crawl_status.json
 
 # 敏感配置文件
 .env

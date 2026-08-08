@@ -2,7 +2,93 @@
 
 所有项目变更都将在此文件中记录。
 
-## [1.4.0] - 2026-08-03
+## [1.4.3] - 2026-08-07
+
+### 不兼容变更
+
+- **去重逻辑重构**：从"基于文件名 + 目录扫描"改为"SQLite 指纹表"
+  - 新增 `data/dedup.db`（SQLite 3，单文件，零额外部署）
+  - 唯一权威：判断一篇文章是否已爬过，**只看 dedup.db**，不再依赖 JSON 文件名 / 目录扫描
+  - 历史文件**不迁移**：dedup.db 从本次运行起生效，`00_new_data/` 和 `01_old_data/` 中已有 JSON 仍保留作为内容快照
+
+### 新增功能
+
+- 新增 `dedup_store.py` 模块
+  - `init_db()` / `is_known()` / `record_crawl()` / `load_seen()` / `stats()` 公开 API
+  - `crawled_articles` 表：`(url, url_hash UNIQUE, title, title_hash, site, category, first_crawled, last_seen, crawl_count, tags, file_ref)`
+  - 索引：`url_hash`（主键查重）、`title_hash`（标题级查重）、`first_crawled`（按时间清理）
+  - `tags` 字段枚举：`nightly_crawl` / `manual_crawl` / `retry_crawl` / `dup_url` / `dup_title`
+  - `crawl_count` 字段：记录这篇文章被爬到几次，便于查"哪些文章被反复抓到"
+
+- 调度器与手动触发互斥
+  - 新增 `data/.crawl_in_progress.lock` 文件锁 + `acquire_crawl_lock()` / `release_crawl_lock()`
+  - 锁文件存在且未超过 30 秒 → 拒绝新触发（直接返回 False，不报错）
+  - 锁文件超过 30 秒 → 视为上次崩溃残留，强制接管
+  - 解决 2026-08-07 观察到的"启动后调度器立即跑一次 + 手动 POST /api/crawl 又跑一次"的重复执行问题
+
+- `CRAWL_TAG` 环境变量贯穿
+  - `schedule_task_simple.py` 调度器触发 → `CRAWL_TAG=nightly_crawl`
+  - `admin/crawler_runner.py` 手动触发 → `CRAWL_TAG=manual_crawl`
+  - `simple_scraper.save_article()` 读取后写入 `dedup.db.tags`，调用方也可显式传 tag 覆盖
+
+### 功能优化
+
+- `save_article()` 文件名加随机后缀，杜绝同批次内多篇文章覆盖
+  - 旧：`article_YYYYMMDDHHMMSSmm.json`（毫秒被截断回秒级，撞车）
+  - 新：`article_YYYYMMDDHHMMSSffffff_{hex4}.json`（20 位时间戳 + 4 位 hex 随机）
+  - 配合"先写 .tmp 再 os.replace"原子重命名，进一步降低极端竞态覆盖概率
+  - 文件名不再用于查重，纯作为内容快照
+
+- `simple_scraper.main` 启动加载
+  - 默认从 `dedup.db` 拉取 `url + title` 全量到内存 `set`，启动后只查内存
+  - DB 加载失败时回退到旧版"目录扫描"逻辑，不阻塞主流程
+
+- `run_subprocess()` 新增 `env_extra` 参数，把子进程环境变量注入逻辑统一收敛
+
+### Bug 修复
+
+- 修复 2026-08-07 观察到的"同批次内 7 篇文章共享同一文件名"导致的覆盖丢失
+  - 现象：30 分钟内多篇文章在 `01_first_level/` 出现同字节大小重复
+  - 根因：`save_article()` 用 `datetime.now().strftime('%Y%m%d%H%M%S%f')[:16]` 截取 16 位 = 秒级，同一批次 7 篇文章文件名完全相同
+  - 修复：文件名加毫秒完整位 + 4 位 hex 随机后缀 + DB 主键去重
+
+- 修复"调度器与手动触发同时跑两轮完整流程"导致的 2 倍文章量
+  - 根因：`schedule_task_simple.main()` "启动后立即执行一次完整任务" 和 `POST /api/crawl` 之间没有互斥
+  - 修复：新增 `acquire_crawl_lock()` 包裹完整流程入口
+
+## [1.4.2] - 2026-08-07
+
+### 新增功能
+
+- 新增 `start_local.ps1` 本地 Docker 一键启动脚本
+  - 自动创建宿主机挂载目录（files 与 logs 下完整子目录）
+  - 通过 NTFS 目录联接（`mklink /J`）创建 `code/16-dingtalk-daily-info` → 项目根的 Junction，兼容 `docker-compose.yml` 中 `build: ./code/16-dingtalk-daily-info` 的旧路径约定，无需修改 compose
+  - 自动创建/复用外部网络 `biz-net`
+  - `docker compose down --remove-orphans` 清理旧容器后 `--no-cache` 强制重建，保证使用当前工作区最新代码
+  - 启动后自动打印容器状态与最近 80 行日志
+
+### 安全改进
+
+- 启动脚本仅依赖环境内已存在的 `.env`、不引入任何新的硬编码凭据/服务器地址
+- 遵循 `code/` 已在 `.gitignore` 中的约束，目录联接仅作本地开发用，不进入版本控制
+
+## [1.4.1] - 2026-08-07
+
+### Bug 修复
+
+- 修复爬取同一天重复文章的根本原因（共 6 个问题点）
+  - **问题 1（P0）**：`simple_scraper.py` 中二次保存 Bug — 前 3 篇文章在循环内（第 896 行）和循环外（第 934-939 行）被重复保存两次，已删除冗余保存代码
+  - **问题 2（P0）**：`seen_links` 去重集合为局部变量仅存活于单次运行 — 新增 `load_existing_articles()` 函数，在爬取前加载 `00_new_data/` 和 `01_old_data/` 中已有文章的 URL 和标题到去重集合
+  - **问题 3（P0）**：`save_article()` 保存前没有任何去重检查 — 新增 URL 级别的去重检查，在保存前遍历 `00_new_data/` 目录验证是否已有相同 URL 的文章
+  - **问题 4（P0）**：标题去重缺失 — 在爬取循环中添加标题（小写）去重检查，防止不同 URL 但标题相同的文章被重复抓取
+  - **问题 5（P0）**：调度器一天内多次触发爬取 — 新增 `data/.crawl_status.json` 爬取状态文件，`is_crawl_done_today()` 和 `mark_crawl_done()` 确保每天只成功执行一次爬取
+  - **问题 6（P2）**：文件名时间戳精度问题 — 文件名从秒级精度（`YYYYMMDDHHMMSS`）改为毫秒级精度（`YYYYMMDDHHMMSSmm`），避免同一秒内多篇文章文件名冲突
+
+### 功能优化
+
+- 新增 `load_existing_articles()` 函数，加载已有文章记录到去重集合，支持 `00_new_data/` 和 `01_old_data/` 两级目录
+- 新增 `is_crawl_done_today()` / `mark_crawl_done()` 每天爬取状态管理函数，支持爬取状态持久化
+- 调度器启动时自动检查爬取状态，已完成的当天不再重复执行
 
 ### 新增功能
 

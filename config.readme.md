@@ -412,6 +412,75 @@
 
 ---
 
+## 14. dedup - 爬取去重存储（SQLite 指纹表）
+
+> 自 v1.4.3 引入。判断一篇文章是否已爬过的**唯一权威**是 `data/dedup.db`，不再依赖 JSON 文件名 / 目录扫描。
+
+### 文件位置
+
+- **主库文件**：`data/dedup.db`（SQLite 3 单文件，零额外部署）
+- **库表**：`crawled_articles`
+
+### 表结构
+
+| 列 | 类型 | 说明 |
+|---|---|---|
+| `id` | INTEGER PK AUTOINCREMENT | 自增主键 |
+| `url` | TEXT NOT NULL | 原始 URL |
+| `url_hash` | TEXT NOT NULL UNIQUE | sha1(url)，主键查重列 |
+| `title` | TEXT | 文章标题 |
+| `title_hash` | TEXT NOT NULL | sha1(normalize(title))，标题级查重 |
+| `site` | TEXT | 来源站点 key |
+| `category` | TEXT | 一级/二级/三级分类 |
+| `first_crawled` | TEXT NOT NULL | 首次爬取时间 `YYYY-MM-DD HH:MM:SS` |
+| `last_seen` | TEXT NOT NULL | 最近一次爬到的时间 |
+| `crawl_count` | INTEGER DEFAULT 1 | 该文章被爬到的累计次数 |
+| `tags` | TEXT DEFAULT '' | 逗号分隔的标签（见下） |
+| `file_ref` | TEXT | 最近一次保存的 JSON 文件路径 |
+
+### 索引
+
+- `idx_url_hash` —— 主键级去重
+- `idx_title_hash` —— 标题级去重（不同 URL 但同标题）
+- `idx_first_crawled` —— 按时间窗口清理
+
+### tags 字段枚举
+
+| 标签 | 触发来源 |
+|---|---|
+| `nightly_crawl` | 调度器按计划时间触发 |
+| `manual_crawl` | 管理后台 `POST /api/crawl` 手动触发 |
+| `retry_crawl` | 调度器失败重试触发 |
+| `dup_url` | 同一 URL 重复命中（仅做统计，不入主表） |
+| `dup_title` | 同标题不同 URL 重复命中（仅做统计，不入主表） |
+
+### 公开 API（`dedup_store.py`）
+
+| 函数 | 用途 |
+|---|---|
+| `init_db()` | 启动时调用：建表 + 建索引，幂等 |
+| `is_known(url, title) -> dict` | 检查 URL/标题是否已存在，返回 `{known, by, record_id, crawl_count}` |
+| `record_crawl(item, tag, file_path) -> dict` | 写入/累加爬取记录，返回 `{new, record_id, crawl_count, tag}` |
+| `load_seen() -> (set, set)` | 启动时加载所有 url_hash / title_hash 到内存 |
+| `stats() -> dict` | 统计信息：总数、重复数、Top 20 重复文章 |
+| `reset()` | 清空表（仅调试用） |
+
+### 环境变量
+
+| 变量 | 取值 | 触发方 |
+|---|---|---|
+| `CRAWL_TAG=nightly_crawl` | 调度器自动注入 | `schedule_task_simple.run_crawler_and_send()` |
+| `CRAWL_TAG=manual_crawl` | 手动触发自动注入 | `admin/crawler_runner.start_crawl()` |
+
+### 维护说明
+
+- 历史 JSON 文件（`00_new_data/*.json`、`01_old_data/**/*.json`）**不迁移到 DB**。DB 从本次运行起生效
+- `cleanup_files.py` 仍按 `category` 字段归档 JSON，**不动 DB**
+- 备份：建议把 `data/dedup.db` 一起纳入备份
+- 清空：调试场景可调用 `dedup_store.reset()` 或直接删除 `data/dedup.db`（下次启动自动重建）
+
+---
+
 ## 环境变量覆盖
 
 以下配置可以通过 `.env` 文件或系统环境变量覆盖：

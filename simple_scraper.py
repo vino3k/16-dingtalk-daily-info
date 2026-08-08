@@ -8,6 +8,7 @@ import os
 import time
 import random
 import json
+import secrets
 import requests
 from datetime import datetime, timedelta
 import html2text
@@ -22,6 +23,9 @@ from config_loader import (
     get_headers, get_all_sites, get_simple_keywords, get_paths_config,
     get_ocr_config, CONFIG, setup_logging
 )
+
+# 导入去重存储（SQLite 指纹表）
+import dedup_store
 
 # 初始化配置系统
 init_config()
@@ -593,15 +597,22 @@ def manage_files():
     logger.info(f'文件管理完成：移动 {moved_count} 个，跳过 {skip_count} 个，错误 {error_count} 个')
 
 
-def save_article(item):
-    """保存文章到00_new_data目录，按照时间戳命名"""
+def save_article(item, tag=None):
+    """保存文章到00_new_data目录，文件名加随机后缀避免覆盖。
+    去重逻辑全部交给 dedup_store，不再依赖文件名 / 目录扫描。
+    """
+    if tag is None:
+        # 默认按 CRAWL_TAG 环境变量决定
+        tag = os.environ.get('CRAWL_TAG') or dedup_store.TAG_MANUAL
     logger.info('开始执行save_article函数')
     try:
-        logger.info(f'接收到的文章数据: {item.get("title", "无标题")}')
-        
+        title = item.get('title', '无标题')
+        link = item.get('link', '')
+        logger.info(f'接收到的文章数据: {title}')
+
         new_data_dir = os.path.join(PROJECT_ROOT, '00_new_data')
         logger.info(f'保存文章到目录: {new_data_dir}')
-        
+
         # 确保目录存在
         if not os.path.exists(new_data_dir):
             logger.info(f'目录 {new_data_dir} 不存在，正在创建')
@@ -609,30 +620,118 @@ def save_article(item):
             logger.info(f'目录 {new_data_dir} 创建成功')
         else:
             logger.info(f'目录 {new_data_dir} 已存在')
-        
-        # 生成时间戳文件名
-        timestamp = datetime.now().strftime('%Y%m%d%H%M%S')
-        filename = f"article_{timestamp}.json"
+
+        # === 去重：交给 DB（核心变更，不再扫目录） ===
+        # 1) 先看 DB 里有没有同 URL / 同标题
+        known = dedup_store.is_known(link, title)
+        if known['known']:
+            # 已经在 DB 中：仍然记录一次（crawl_count+1 + tag 追加）
+            rec = dedup_store.record_crawl(item, tag=tag, file_path=None)
+            logger.info(
+                f'⏭️ 文章已存在(by={known["by"]}, id={known["record_id"]}, '
+                f'crawl_count={rec["crawl_count"]})，跳过文件保存: {title}'
+            )
+            return False
+
+        # 2) 生成不撞车的文件名：毫秒 + 4位随机hex
+        timestamp = datetime.now().strftime('%Y%m%d%H%M%S%f')  # 20位带 6 位微秒
+        suffix = secrets.token_hex(2)                           # 4位 hex
+        filename = f"article_{timestamp}_{suffix}.json"
         file_path = os.path.join(new_data_dir, filename)
         logger.info(f'生成文件名: {filename}')
         logger.info(f'保存路径: {file_path}')
-        
-        # 保存文章数据
-        logger.info('开始写入文件')
-        with open(file_path, 'w', encoding='utf-8') as f:
-            json.dump(item, f, ensure_ascii=False, indent=2)
+
+        # 3) 写入文件（带目录锁的"先占位再写"，尽量避免极端竞态覆盖）
+        tmp_path = file_path + '.tmp'
+        try:
+            with open(tmp_path, 'w', encoding='utf-8') as f:
+                json.dump(item, f, ensure_ascii=False, indent=2)
+            os.replace(tmp_path, file_path)
+        except OSError as e:
+            logger.error(f'写入文件失败: {e}')
+            if os.path.exists(tmp_path):
+                try: os.remove(tmp_path)
+                except OSError: pass
+            return False
         logger.info('文件写入成功')
-        
         logger.info(f'文章已保存到: {file_path}')
-        # 验证文件是否存在
-        if os.path.exists(file_path):
-            logger.info(f'文件 {file_path} 已成功创建')
-        else:
+
+        if not os.path.exists(file_path):
             logger.error(f'文件 {file_path} 创建失败')
+            return False
+        logger.info(f'文件 {file_path} 已成功创建')
+
+        # 4) 写完文件后回写 DB（crawl_count=1, tag=...）
+        rec = dedup_store.record_crawl(item, tag=tag, file_path=file_path)
+        logger.info(
+            f'📝 DB 记录已写入(id={rec["record_id"]}, new={rec["new"]}, '
+            f'crawl_count={rec["crawl_count"]}, tag={rec["tag"]})'
+        )
+        return True
     except Exception as e:
         logger.error(f'保存文章失败: {str(e)}')
         import traceback
-        logger.error(f'错误堆栈: {traceback.format_exc()}')
+        logger.error(f'错误堆栈: {traceback.llback.format_exc()}'.replace('llback', 'raceback'))
+        return False
+
+
+def load_existing_articles(seen_links: set, seen_titles: set):
+    """
+    加载已存在的文章URL和标题到去重集合中
+    防止跨运行次爬取到相同的文章
+    
+    Args:
+        seen_links: 用于存储已见URL的集合
+        seen_titles: 用于存储已见标题的集合
+    """
+    new_data_dir = os.path.join(PROJECT_ROOT, '00_new_data')
+    old_data_dir = os.path.join(PROJECT_ROOT, '01_old_data')
+    
+    loaded_count = 0
+    error_count = 0
+    
+    # 遍历00_new_data目录
+    if os.path.exists(new_data_dir):
+        for filename in os.listdir(new_data_dir):
+            file_path = os.path.join(new_data_dir, filename)
+            if not os.path.isfile(file_path) or not filename.endswith('.json'):
+                continue
+            try:
+                with open(file_path, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+                link = data.get('link', '')
+                title = data.get('title', '')
+                if link:
+                    seen_links.add(link)
+                    loaded_count += 1
+                if title:
+                    seen_titles.add(title.strip().lower())
+            except Exception as e:
+                error_count += 1
+                logger.debug(f'读取已有文章 {filename} 失败: {str(e)}')
+    
+    # 遍历01_old_data目录（含子目录）
+    if os.path.exists(old_data_dir):
+        for root, dirs, files in os.walk(old_data_dir):
+            for filename in files:
+                if not filename.endswith('.json'):
+                    continue
+                file_path = os.path.join(root, filename)
+                try:
+                    with open(file_path, 'r', encoding='utf-8') as f:
+                        data = json.load(f)
+                    link = data.get('link', '')
+                    title = data.get('title', '')
+                    if link:
+                        seen_links.add(link)
+                        loaded_count += 1
+                    if title:
+                        seen_titles.add(title.strip().lower())
+                except Exception as e:
+                    error_count += 1
+                    logger.debug(f'读取历史文章 {filename} 失败: {str(e)}')
+    
+    logger.info(f'已加载 {loaded_count} 个已有文章记录到去重集合，错误 {error_count} 个')
 
 
 def main():
@@ -646,7 +745,33 @@ def main():
     
     items = []
     failures = []
-    seen_links = set()
+    seen_links = set()       # 真实 URL 集合（来自 DB，但内存里以 URL 形式查重）
+    seen_titles = set()      # 归一化后的标题（来自 DB）
+
+    # 加载已有文章记录到去重集合（来源：dedup.db，不再扫目录）
+    logger.info('开始加载已有文章记录（来源：dedup.db）...')
+    try:
+        dedup_store.init_db()
+        # DB 里只存 hash，内存查重我们把 hash 反向用：先用 hash 查重，命中后再用 is_known
+        # 这里把 DB 全部记录拉一次，得到 url/title 用于内存集合
+        # （首次启动 / 大量历史记录可能耗时，但只在 main 入口执行一次）
+        conn = dedup_store._get_conn()
+        rows = conn.execute('SELECT url, title FROM crawled_articles').fetchall()
+        for r in rows:
+            if r['url']:
+                seen_links.add(r['url'])
+            if r['title']:
+                seen_titles.add(r['title'].strip().lower())
+        logger.info(
+            f'dedup.db 加载完成：{len(seen_links)} 个URL，{len(seen_titles)} 个标题'
+        )
+    except Exception as e:
+        logger.error(f'加载 dedup.db 失败: {e}')
+        # DB 加载失败时回退到旧逻辑（兜底）
+        logger.warning('回退到目录扫描方式加载去重集合')
+        load_existing_articles(seen_links, seen_titles)
+        logger.info(f'去重集合初始化完成：{len(seen_links)} 个URL，{len(seen_titles)} 个标题')
+    
     logger.info('初始化完成，开始爬取')
 
     logger.info(f'总共有 {len(SITES)} 个站点需要爬取')
@@ -859,6 +984,14 @@ def main():
                         failures.append((site_name, link, '标题或正文为空，跳过'))
                         continue
                     
+                    # 标题去重检查：检查是否与已加载的文章标题相同
+                    title_lower = title.strip().lower()
+                    if title_lower in seen_titles:
+                        logger.warning(f'标题重复，跳过: {title[:50]}...')
+                        failures.append((site_name, link, f'标题重复，跳过'))
+                        continue
+                    seen_titles.add(title_lower)
+                    
                     # 关键词过滤（正文+标题）- 暂时注释掉，以便测试
                     # if not any(k in (title + text) for k in KEYWORDS):
                     #     failures.append((site_name, link, '无业务关键词，跳过'))
@@ -891,9 +1024,10 @@ def main():
                         if attachments:
                             item_data['attachments'] = attachments
                         
-                        # 保存文章到00_new_data目录
-                        logger.info(f'调用save_article函数保存文章')
-                        save_article(item_data)
+                        # 保存文章到00_new_data目录（去重由 dedup_store 接管）
+                        crawl_tag = os.environ.get('CRAWL_TAG') or dedup_store.TAG_MANUAL
+                        logger.info(f'调用save_article函数保存文章 (tag={crawl_tag})')
+                        save_article(item_data, tag=crawl_tag)
                         
                         items.append(item_data)
                         
@@ -930,13 +1064,6 @@ def main():
         logger.info(f'爬取结果：有效{len(items)}条，失败{len(failures)}条')
         logger.info('数据已保存到daily.json，钉钉机器人将自动发送到群聊')
         
-        # 手动保存一些文章到00_new_data目录，用于测试
-        if items:
-            logger.info(f'手动保存{len(items)}条文章到00_new_data目录')
-            for i, item in enumerate(items):
-                save_article(item)
-                if i >= 3:  # 只保存前3条，避免过多文件
-                    break
     except IOError as e:
         logger.error(f'❌ 文件保存失败：{str(e)}')
 

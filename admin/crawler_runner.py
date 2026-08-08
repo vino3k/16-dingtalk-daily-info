@@ -45,6 +45,8 @@ class CrawlerRunner:
         cmd = [sys.executable, os.path.join(self.project_root, 'simple_scraper.py')]
         env = os.environ.copy()
         env['CRAWL_TASK_ID'] = task_id
+        # 标记本次为手动触发：写入 dedup.db 时使用 manual_crawl 标签
+        env['CRAWL_TAG'] = 'manual_crawl'
         if sites:
             env['CRAWL_SITES'] = ','.join(sites)
 

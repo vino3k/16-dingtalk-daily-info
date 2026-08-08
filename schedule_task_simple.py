@@ -8,6 +8,7 @@
 
 import os
 import time
+import json
 import subprocess
 import sys
 from datetime import datetime, timedelta
@@ -60,30 +61,139 @@ CURRENT_PYTHON = sys.executable
 # 项目根目录
 PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 
+# 爬取状态文件路径
+CRAWL_STATUS_FILE = os.path.join(PROJECT_ROOT, 'data', '.crawl_status.json')
 
-def run_subprocess(script_name, timeout, description):
+# 互斥锁：防止调度器与手动触发同时跑两轮完整流程
+CRAWL_LOCK_FILE = os.path.join(PROJECT_ROOT, 'data', '.crawl_in_progress.lock')
+CRAWL_LOCK_TIMEOUT_SECONDS = 30   # 锁文件创建超过此时间视为过期（防进程崩溃残留）
+
+
+def acquire_crawl_lock(tag: str = 'scheduled') -> bool:
+    """
+    获取爬取互斥锁。基于文件存在判断，简单但有效。
+    Returns: True=拿到锁，False=锁被占用。
+    """
+    try:
+        # 检查锁文件：存在且不超时 → 拒绝
+        if os.path.exists(CRAWL_LOCK_FILE):
+            try:
+                mtime = os.path.getmtime(CRAWL_LOCK_FILE)
+                age = time.time() - mtime
+                if age < CRAWL_LOCK_TIMEOUT_SECONDS:
+                    logger.warning(
+                        f'⏳ 爬取锁被占用（{age:.1f}秒前创建），'
+                        f'skip {tag} 触发'
+                    )
+                    return False
+                # 锁过期：可能是上次崩溃残留
+                logger.warning(
+                    f'⚠️ 爬取锁已过期（{age:.1f}秒未释放），'
+                    f'强制接管并继续执行 {tag}'
+                )
+            except OSError:
+                pass
+        # 写锁
+        os.makedirs(os.path.dirname(CRAWL_LOCK_FILE), exist_ok=True)
+        with open(CRAWL_LOCK_FILE, 'w', encoding='utf-8') as f:
+            f.write(
+                json.dumps({
+                    'tag': tag,
+                    'pid': os.getpid(),
+                    'created_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                }, ensure_ascii=False)
+            )
+        return True
+    except Exception as e:
+        logger.error(f'获取爬取锁失败: {e}')
+        # 拿不到锁时保守拒绝
+        return False
+
+
+def release_crawl_lock():
+    """释放爬取互斥锁。"""
+    try:
+        if os.path.exists(CRAWL_LOCK_FILE):
+            os.remove(CRAWL_LOCK_FILE)
+    except Exception as e:
+        logger.warning(f'释放爬取锁失败: {e}')
+
+
+def is_crawl_done_today():
+    """
+    检查今天是否已经成功执行过爬取
+    防止调度器重复触发爬取任务
+    
+    Returns:
+        bool: 今天是否已完成爬取
+    """
+    today = datetime.now().strftime('%Y-%m-%d')
+    try:
+        if os.path.exists(CRAWL_STATUS_FILE):
+            with open(CRAWL_STATUS_FILE, 'r', encoding='utf-8') as f:
+                status = json.load(f)
+            last_date = status.get('last_crawl_date', '')
+            if last_date == today:
+                success = status.get('success', False)
+                if success:
+                    logger.info(f"今天（{today}）已成功执行过爬取，跳过重复执行")
+                    return True
+    except Exception as e:
+        logger.warning(f"读取爬取状态文件失败: {str(e)}")
+    return False
+
+
+def mark_crawl_done(success=True):
+    """
+    标记爬取完成状态
+    
+    Args:
+        success: 是否成功
+    """
+    today = datetime.now().strftime('%Y-%m-%d')
+    status = {
+        'last_crawl_date': today,
+        'success': success,
+        'updated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    }
+    try:
+        os.makedirs(os.path.dirname(CRAWL_STATUS_FILE), exist_ok=True)
+        with open(CRAWL_STATUS_FILE, 'w', encoding='utf-8') as f:
+            json.dump(status, f, ensure_ascii=False, indent=2)
+        logger.info(f"爬取状态已更新: {today} 成功={success}")
+    except Exception as e:
+        logger.warning(f"写入爬取状态文件失败: {str(e)}")
+
+
+def run_subprocess(script_name, timeout, description, env_extra=None):
     """
     运行子进程并记录输出
-    
+
     Args:
         script_name: 脚本名称
         timeout: 超时时间（秒）
         description: 任务描述
-    
+        env_extra:  额外环境变量字典（如 {'CRAWL_TAG': 'nightly_crawl'}）
+
     Returns:
         bool: 执行是否成功
     """
     logger.info(f"开始执行 {description} ({script_name})...")
-    
+
     try:
+        # 合并环境变量：父进程 env + 调用方指定的额外字段
+        child_env = os.environ.copy()
+        if env_extra:
+            child_env.update(env_extra)
         result = subprocess.run(
             [CURRENT_PYTHON, script_name],
             cwd=PROJECT_ROOT,
             capture_output=True,
             text=True,
-            timeout=timeout
+            timeout=timeout,
+            env=child_env
         )
-        
+
         # 记录子进程输出（INFO 级别）
         if result.stdout:
             # 只记录最后几行，避免日志过长
@@ -92,7 +202,7 @@ def run_subprocess(script_name, timeout, description):
             for line in stdout_lines[-20:]:
                 if line.strip():
                     logger.info(f"  {line}")
-        
+
         if result.returncode == 0:
             logger.info(f"{description} 执行成功")
             return True
@@ -104,7 +214,7 @@ def run_subprocess(script_name, timeout, description):
                     if line.strip():
                         logger.error(f"  {line}")
             return False
-            
+
     except subprocess.TimeoutExpired:
         logger.error(f"{description} 执行超时（{timeout}秒）")
         return False
@@ -121,54 +231,77 @@ def run_file_cleanup():
     logger.info("=" * 60)
     logger.info("开始执行文件清理任务...")
     logger.info("=" * 60)
-    
+
     success = run_subprocess(
         script_name="cleanup_files.py",
         timeout=300,  # 5分钟超时
         description="文件清理"
     )
-    
+
     if success:
         logger.info("文件清理任务执行完成")
     else:
         logger.error("文件清理任务执行失败")
-    
+
     return success
 
 
-def run_crawler_and_send():
-    """运行爬虫并发送到钉钉群"""
+def run_crawler_and_send(tag='nightly_crawl'):
+    """运行爬虫并发送到钉钉群。
+
+    Args:
+        tag: 爬取标签，写入 dedup.db 用于区分来源（nightly/manual/retry）
+    """
     logger.info("开始执行完整任务流程（爬取 + 发送）...")
-    
-    # 1. 先执行文件清理
-    run_file_cleanup()
-    
-    # 2. 运行爬虫
-    success = run_subprocess(
-        script_name="simple_scraper.py",
-        timeout=CRAWLER_TIMEOUT,
-        description="爬虫任务"
-    )
-    
-    if not success:
-        logger.error("爬虫任务失败，跳过钉钉发送")
+
+    # 0. 互斥锁：防止调度器与手动触发同时跑
+    if not acquire_crawl_lock(tag=tag):
+        logger.warning(f'⏳ 已有任务在跑（tag={tag} 触发被跳过）')
         return False
-    
-    # 3. 发送到钉钉群
-    success = run_subprocess(
-        script_name="send_dingtalk.py",
-        timeout=DINGTALK_TIMEOUT,
-        description="钉钉消息发送"
-    )
-    
-    if success:
-        logger.info("=" * 60)
-        logger.info("完整任务流程执行成功！")
-        logger.info("=" * 60)
-    else:
-        logger.error("钉钉消息发送失败")
-    
-    return success
+
+    try:
+        # 1. 检查今天是否已完成爬取（防止重复触发）
+        if is_crawl_done_today():
+            logger.info("今天已成功完成爬取，跳过本次执行")
+            return True
+
+        # 2. 先执行文件清理
+        run_file_cleanup()
+
+        # 3. 运行爬虫（注入 CRAWL_TAG）
+        success = run_subprocess(
+            script_name="simple_scraper.py",
+            timeout=CRAWLER_TIMEOUT,
+            description="爬虫任务",
+            env_extra={'CRAWL_TAG': tag}
+        )
+
+        if not success:
+            logger.error("爬虫任务失败，跳过钉钉发送")
+            mark_crawl_done(success=False)
+            return False
+
+        # 4. 发送到钉钉群
+        success = run_subprocess(
+            script_name="send_dingtalk.py",
+            timeout=DINGTALK_TIMEOUT,
+            description="钉钉消息发送"
+        )
+
+        # 5. 更新爬取状态（无论发送成功与否，爬取已完成）
+        mark_crawl_done(success=success)
+
+        if success:
+            logger.info("=" * 60)
+            logger.info("完整任务流程执行成功！")
+            logger.info("=" * 60)
+        else:
+            logger.error("钉钉消息发送失败")
+
+        return success
+    finally:
+        # 6. 无论成败，释放锁
+        release_crawl_lock()
 
 
 def main():
