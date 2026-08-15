@@ -1,22 +1,87 @@
 # 每日资讯爬虫与钉钉推送系统
 
-**版本**: 1.2.0
+**版本**: 1.4.4
 
 ## 管理后台
 
-项目内置 Web 管理后台，访问 http://localhost:8080 可使用以下功能：
+项目内置 Web 管理后台（基于 Flask 3.x + Bootstrap 5 + 原生 JavaScript 单页应用），访问 http://localhost:8080 可使用以下功能：
 
 - **网站管理**：增删改查网站配置（支持动态添加栏目）
 - **URL 测试**：验证网站可爬取性（响应时间、链接数、是否动态渲染）
-- **白名单管理**：维护允许爬取的域名列表
+- **白名单管理**：维护允许爬取的域名列表（与 `config.json` 的 `spider.allowed_domains` 双向同步）
 - **时间范围**：配置爬取时间窗口（小时数）
+- **定时设置**：配置每天定时爬取的时/分（与 `config.json` 的 `schedule.execution_hour/minute` 双向同步）
 - **立即执行**：手动触发爬取任务，支持实时查看任务状态
 - **系统状态**：查看服务运行情况、容器状态、磁盘使用、今日文章数
 - **爬取结果**：展示最近爬取的文章列表
 
-**技术栈**：Flask 3.x + Bootstrap 5 + 原生 JavaScript（单页应用）
+### 启动方式
 
-**配置说明**：
+后台进程与定时调度器**共享一个进程**（后台线程跑调度器，主进程跑 Flask Web 服务），所以**启动一次同时获得两套能力**。
+
+#### 方式一：Docker 部署（推荐）
+
+容器已内置 Flask 服务 + 调度器线程，容器启动后即同时提供 Web 后台与定时爬取能力：
+
+```bash
+# 进入 docker-compose.yml 所在目录
+cd /data/dingtalk-daily
+
+# 启动容器（后台运行）
+docker-compose up -d
+
+# 查看容器状态
+docker-compose ps
+
+# 访问后台
+# 浏览器打开 http://<服务器IP>:8080
+```
+
+**端口映射**：默认宿主机 8080 ↔ 容器 8080，修改 `docker-compose.yml` 的 `ports` 段即可调整。
+
+#### 方式二：本地直接启动
+
+```bash
+# 激活虚拟环境
+# Windows
+venv\Scripts\activate
+# Linux/macOS
+source venv/bin/activate
+
+# 启动 Web 后台 + 调度器（同进程）
+python admin/app.py
+```
+
+启动成功后控制台会输出：
+
+```
+管理后台启动: http://0.0.0.0:8080
+```
+
+浏览器访问 http://localhost:8080 即可。
+
+#### 方式三：PM2 进程管理（生产环境推荐）
+
+```bash
+# 启动项目
+pm2 start ecosystem.config.js
+
+# 查看状态
+pm2 status
+
+# 查看日志
+pm2 logs
+
+# 重启
+pm2 restart dingtalk-daily
+
+# 停止
+pm2 stop dingtalk-daily
+```
+
+> 注意：`ecosystem.config.js` 默认启动 `schedule_task_simple.py`（仅调度器），**若需要 Web 后台+调度器一起**，需把 script 改为 `admin/app.py`。
+
+### 配置说明
 
 管理后台配置位于 `config.json` 的 `admin` 节：
 
@@ -33,11 +98,44 @@
 
 也可通过环境变量覆盖：`ADMIN_ENABLED`、`ADMIN_HOST`、`ADMIN_PORT`。
 
-**访问入口**：
+| 环境变量 | 默认值 | 说明 |
+|----------|--------|------|
+| `ADMIN_ENABLED` | true | 是否启用 Web 后台 |
+| `ADMIN_HOST` | 0.0.0.0 | 监听地址（0.0.0.0 = 所有网卡） |
+| `ADMIN_PORT` | 8080 | 监听端口 |
+
+> **关于 enabled=false**：当设为 `false` 时，`admin/app.py` 会直接退出，不会启动 Flask 服务（但调度器也不会跑）。如果只想关 Web 不关调度，请直接部署 `schedule_task_simple.py`。
+
+### 访问入口
 
 - 本地访问：http://localhost:8080
 - 局域网访问：http://<服务器IP>:8080
 - Docker 部署：容器已暴露 8080 端口
+- 反向代理：已支持 nginx `ProxyFix`（自动识别 `X-Forwarded-*` 头，无需额外配置）
+
+### REST API 端点
+
+Web 后台同时提供 REST API，便于二次集成或自动化测试：
+
+| 方法 | 路径 | 用途 |
+|------|------|------|
+| GET | `/` | 单页应用入口（HTML） |
+| GET | `/api/sites` | 列出所有网站配置 |
+| PUT | `/api/sites/<site_key>` | 更新指定网站配置 |
+| POST | `/api/sites` | 新增网站配置 |
+| DELETE | `/api/sites/<site_key>` | 删除指定网站 |
+| POST | `/api/test` | 测试单个 URL 可爬取性 |
+| GET | `/api/whitelist` | 读取允许爬取的域名白名单 |
+| POST | `/api/whitelist` | 写回白名单到 `config.json` |
+| GET | `/api/time-range` | 读取时间范围（小时） |
+| POST | `/api/time-range` | 写回时间范围 |
+| GET | `/api/schedule` | 读取每天定时时间 |
+| POST | `/api/schedule` | 写回每天定时时间 |
+| GET | `/api/status` | 服务状态/容器状态/磁盘使用 |
+| POST | `/api/crawl` | 立即触发爬取（返回 `task_id`） |
+| GET | `/api/crawl/<task_id>` | 查询爬取任务状态与日志尾部 |
+| DELETE | `/api/crawl/<task_id>` | 停止爬取任务 |
+| GET | `/api/results` | 获取最近爬取结果 |
 
 ## 项目简介
 

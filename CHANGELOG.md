@@ -2,6 +2,17 @@
 
 所有项目变更都将在此文件中记录。
 
+## [1.4.4] - 2026-08-15
+
+### 新增功能
+
+- README 增补「管理后台」章节
+  - **启动方式**（三种）：Docker 部署 / 本地 `python admin/app.py` / PM2
+  - 明确说明：后台与定时调度器**共享一个进程**（Flask 主进程 + 调度器后台线程），启动一次即获得两套能力
+  - 新增 **REST API 端点表**（17 个端点），覆盖 `/api/sites`、`/api/crawl`、`/api/whitelist`、`/api/schedule` 等
+  - 新增**环境变量表**（`ADMIN_ENABLED` / `ADMIN_HOST` / `ADMIN_PORT`）
+  - 补充「访问入口」小节，标注 `ProxyFix` 已支持 nginx 反向代理
+
 ## [1.4.3] - 2026-08-07
 
 ### 不兼容变更
