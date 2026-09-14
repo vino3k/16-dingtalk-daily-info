@@ -257,6 +257,29 @@ body {
     background-color: var(--color-primary);
 }
 
+/* v1.4.5：爬取来源标签（自动/手动/重试/重复次数） */
+.tag-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: var(--radius-sm);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-text-white);
+    margin-left: var(--spacing-1);
+}
+.tag-badge.tag-auto {
+    background-color: #6366f1;  /* indigo：调度器自动 */
+}
+.tag-badge.tag-manual {
+    background-color: #10b981;  /* emerald：手动触发 */
+}
+.tag-badge.tag-retry {
+    background-color: #f59e0b;  /* amber：失败重试 */
+}
+.tag-badge.tag-count {
+    background-color: #6b7280;  /* gray：重复次数 */
+}
+
 .key-badge {
     display: inline-block;
     padding: 2px 8px;

@@ -133,7 +133,18 @@
                         <button class="btn btn-gray" id="btnRefreshCrawl">刷新状态</button>
                     </div>
                     <div id="crawlStatus" class="info-block"></div>
-                    <h3 class="section-title">今日爬取结果</h3>
+
+                    <h3 class="section-title">爬取结果（来自 dedup.db）</h3>
+                    <div class="action-bar" style="margin-bottom: var(--spacing-3);">
+                        <label class="form-label" style="margin: 0; align-self: center;">来源：</label>
+                        <select class="form-input" id="resultTagFilter" style="width: auto; min-width: 180px;">
+                            <option value="">全部</option>
+                            <option value="nightly_crawl">⏰ 调度器自动</option>
+                            <option value="manual_crawl">🖱️ 手动触发</option>
+                            <option value="retry_crawl">🔁 失败重试</option>
+                        </select>
+                        <span id="resultCount" class="text-muted" style="margin-left: auto; align-self: center;"></span>
+                    </div>
                     <div id="crawlResults">加载中...</div>
                 </section>
 

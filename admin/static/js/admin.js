@@ -434,12 +434,24 @@ async function refreshCrawlStatus() {
 }
 
 async function loadResults() {
-    const result = await api('/api/results?limit=20');
+    const tag = document.getElementById('resultTagFilter').value || '';
+    const url = '/api/results?limit=50' + (tag ? '&tag=' + encodeURIComponent(tag) : '');
+    const result = await api(url);
     if (result.success) {
         const articles = result.data || [];
+        const counts = result.counts || {};
         const box = document.getElementById('crawlResults');
-        if (articles.length === 0) {
-            box.innerHTML = '<div class="empty-state">今日暂无爬取结果</div>';
+        const countBox = document.getElementById('resultCount');
+        const total = articles.length;
+        if (countBox) {
+            const tagLabel = tag === 'nightly_crawl' ? '调度器自动'
+                : tag === 'manual_crawl' ? '手动触发'
+                : tag === 'retry_crawl' ? '失败重试'
+                : '全部';
+            countBox.textContent = `${tagLabel}：${total} 条  ·  总计 ${counts.all || 0}  ·  自动 ${counts.nightly_crawl || 0}  ·  手动 ${counts.manual_crawl || 0}`;
+        }
+        if (total === 0) {
+            box.innerHTML = '<div class="empty-state">暂无爬取结果</div>';
             return;
         }
         let html = '';
@@ -447,11 +459,23 @@ async function loadResults() {
             let level = 3;
             if (a.category && a.category.includes('一级')) level = 1;
             else if (a.category && a.category.includes('二级')) level = 2;
+
+            // 来源标签：自动 / 手动 / 重试
+            const tagBadges = [];
+            const t = a.tags || '';
+            if (t.includes('nightly_crawl')) tagBadges.push('<span class="tag-badge tag-auto">⏰ 自动</span>');
+            if (t.includes('manual_crawl')) tagBadges.push('<span class="tag-badge tag-manual">🖱️ 手动</span>');
+            if (t.includes('retry_crawl')) tagBadges.push('<span class="tag-badge tag-retry">🔁 重试</span>');
+            const crawlCount = a.crawl_count && a.crawl_count > 1
+                ? `<span class="tag-badge tag-count">×${a.crawl_count}</span>` : '';
+
             html += `
                 <div class="list-card">
                     <div class="list-card-header">
                         <h3 class="list-card-title">
                             <span class="level-badge level-${level}">${escapeHtml(a.category || '')}</span>
+                            ${tagBadges.join(' ')}
+                            ${crawlCount}
                             ${escapeHtml(a.source || '')}
                         </h3>
                         <small class="text-muted">${escapeHtml(a.created_at || '')}</small>
@@ -496,6 +520,7 @@ document.getElementById('btnSaveTimeRange').addEventListener('click', saveTimeRa
 document.getElementById('btnSaveSchedule').addEventListener('click', saveSchedule);
 document.getElementById('btnStartCrawl').addEventListener('click', startCrawl);
 document.getElementById('btnRefreshCrawl').addEventListener('click', refreshCrawlStatus);
+document.getElementById('resultTagFilter').addEventListener('change', loadResults);
 
 // ===== 初始化 =====
 (async function init() {

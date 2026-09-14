@@ -2,6 +2,27 @@
 
 所有项目变更都将在此文件中记录。
 
+## [1.4.5] - 2026-09-14
+
+### Bug 修复
+
+- **管理后台自动爬取数据不显示问题**
+  - 现状：调度器每 6 小时把 `00_new_data/` 里的 JSON 移到 `01_old_data/`，老 API `list_recent_articles()` 只扫 `00_new_data/`，所以**自动爬取的记录一旦过了 24h 窗口就从后台消失**，手动爬取的因为刚跑完还看得到。
+  - 修复：`admin/status_monitor.py` 重写为**改读 `data/dedup.db`（v1.4.3 之后的权威）**，JSON 目录仅作兼容回退。
+  - 涉及方法：`list_recent_articles()` / `_get_last_crawl_time()` / `_count_articles_today()` 全部切换到 `crawled_articles` 表。
+
+### 新增功能
+
+- **管理后台爬取结果支持来源筛选**
+  - 前端：`<select id="resultTagFilter">` 下拉：全部 / ⏰调度器自动 / 🖱️手动触发 / 🔁失败重试
+  - 后端：`GET /api/results?tag=nightly_crawl&limit=50`
+  - 返回 `counts` 字段：`{all, nightly_crawl, manual_crawl, retry_crawl}`，前端展示统计
+  - 卡片头部加 **来源徽章**（自动/手动/重试）+ **重复次数徽章**（crawl_count > 1 时显示 ×N）
+
+- `/api/status` 响应新增字段：
+  - `total_articles_all`：累计入库文章数
+  - `dedup_db_size_kb`：dedup.db 文件大小
+
 ## [1.4.4] - 2026-08-15
 
 ### 新增功能

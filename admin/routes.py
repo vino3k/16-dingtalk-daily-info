@@ -214,10 +214,18 @@ def stop_crawl(task_id):
 
 @bp.route('/api/results', methods=['GET'])
 def get_results():
-    """获取最近爬取结果"""
+    """获取最近爬取结果（v1.4.5：改读 dedup.db；支持 ?tag= & ?site= 筛选）"""
     try:
-        limit = request.args.get('limit', 20, type=int)
-        articles = status_monitor.list_recent_articles(limit=limit)
-        return jsonify({'success': True, 'data': articles})
+        limit = request.args.get('limit', 50, type=int)
+        tag = request.args.get('tag', '').strip() or None
+        site = request.args.get('site', '').strip() or None
+        articles = status_monitor.list_recent_articles(limit=limit, tag=tag, site=site)
+        counts = status_monitor.get_article_count_by_tag()
+        return jsonify({
+            'success': True,
+            'data': articles,
+            'counts': counts,
+            'filter': {'tag': tag, 'site': site, 'limit': limit},
+        })
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
